@@ -153,6 +153,10 @@ def run(name, fn, *a):
 
 
 def setup_phone():
+    if adb("shell", "whoami") == "root":  # root cannot post test notifications
+        adb("unroot")
+        time.sleep(3)
+        adb("wait-for-device")
     adb("install", "-r", "-g", str(APK), check=True, timeout=180)
     for perm in ["READ_SMS", "SEND_SMS", "RECEIVE_SMS", "READ_CONTACTS", "WRITE_CONTACTS", "READ_PHONE_STATE", "READ_CALL_LOG",
                  "CALL_PHONE", "ANSWER_PHONE_CALLS", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS", "CAMERA"]:
@@ -345,7 +349,12 @@ def t_clip(mac):
     adb("root")
     time.sleep(2)
     sh(f"am start -n {PKG}/.ui.ClipboardActivity")
-    f = mac.wait_frame(lambda f: f.get("t") == "clip", since=m, timeout=15)
+    try:
+        f = mac.wait_frame(lambda f: f.get("t") == "clip", since=m, timeout=15)
+    finally:
+        adb("unroot")
+        time.sleep(3)
+        adb("wait-for-device")
     assert f.get("text") == text, f
     return "mac->phone->mac round trip"
 
