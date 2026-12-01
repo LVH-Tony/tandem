@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADB = os.path.expanduser("~/Library/Android/sdk/platform-tools/adb")
-CLI = ROOT / "mac/.build/debug/tandem-cli"
+CLI = ROOT / "mac/.build/out/Products/Debug/tandem-cli"
 APK = ROOT / "android/app/build/outputs/apk/debug/app-debug.apk"
 PKG = "io.tandem.android"
 RELAY = "https://tandem-relay.html-casino.workers.dev"

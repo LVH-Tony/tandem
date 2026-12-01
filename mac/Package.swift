@@ -10,7 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "TandemKit"),
-        .target(name: "TandemUI", dependencies: ["TandemKit"], resources: [.process("Resources")]),
+        .target(name: "TandemUI", dependencies: ["TandemKit"]),
         .executableTarget(name: "Tandem", dependencies: ["TandemUI", "TandemKit"]),
         .executableTarget(name: "tandem-cli", dependencies: ["TandemKit"]),
         .executableTarget(name: "tandem-selftest", dependencies: ["TandemKit"]),

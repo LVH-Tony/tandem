@@ -1,0 +1,341 @@
+import AppKit
+import SwiftUI
+import TandemKit
+
+public enum Pane: String, CaseIterable, Identifiable, Hashable {
+    case messages, calls, photos, notifications, files
+    public var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .messages: return "Messages"
+        case .calls: return "Calls"
+        case .photos: return "Photos"
+        case .notifications: return "Notifications"
+        case .files: return "Files"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .messages: return "message"
+        case .calls: return "phone"
+        case .photos: return "photo.on.rectangle"
+        case .notifications: return "bell"
+        case .files: return "folder"
+        }
+    }
+}
+
+public struct RootView: View {
+    @Environment(PhoneStore.self) private var store
+    @State private var section: Pane? = .messages
+    @State private var showPairing = false
+    @State private var dropTargeted = false
+
+    public init(section: Pane = .messages) { _section = State(initialValue: section) }
+
+    public var body: some View {
+        NavigationSplitView {
+            Sidebar(section: $section)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 300)
+        } detail: {
+            ZStack(alignment: .top) {
+                Group {
+                    if !store.paired {
+                        PairingView()
+                    } else {
+                        switch section ?? .messages {
+                        case .messages: MessagesView()
+                        case .calls: CallsView()
+                        case .photos: PhotosView()
+                        case .notifications: NotificationsView()
+                        case .files: FilesView()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Brand.canvas)
+                VStack(spacing: 8) {
+                    if let cs = store.callState { CallBanner(call: cs).transition(.move(edge: .top).combined(with: .opacity)) }
+                    if store.paired, !store.connected { OfflineBanner() }
+                    ForEach(store.transfers.filter { !$0.finished && $0.failed == nil }) { t in TransferBanner(info: t) }
+                }
+                .padding(.top, 10)
+                .padding(.horizontal, 16)
+                .animation(.spring(duration: 0.35), value: store.callState)
+            }
+            .overlay(alignment: .bottom) { ToastStack() }
+            .overlay {
+                if dropTargeted {
+                    RoundedRectangle(cornerRadius: 18).strokeBorder(Brand.indigo, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
+                        .background(Brand.indigo.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(Label("Drop to send to \(store.phoneName)", systemImage: "arrow.down.to.line").font(.title3.weight(.semibold)).foregroundStyle(Brand.indigo))
+                        .padding(14)
+                        .allowsHitTesting(false)
+                }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard store.connected else { return false }
+                store.sendFiles(urls.filter(\.isFileURL))
+                return true
+            } isTargeted: { dropTargeted = $0 && store.connected && section != .files }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { store.sendClipboard() } label: { Label("Send clipboard", systemImage: "doc.on.clipboard") }
+                    .help("Send the Mac clipboard to your phone")
+                    .disabled(!store.connected)
+                Button { pickAndSend() } label: { Label("Send files", systemImage: "square.and.arrow.up") }
+                    .help("Send files to your phone")
+                    .disabled(!store.connected)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .tandemOpen)) { n in
+            if let s = n.object as? String, let sec = Pane(rawValue: s) { section = sec }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .tandemShowPairing)) { _ in showPairing = true }
+        .sheet(isPresented: $showPairing) {
+            PairingView(asSheet: true).frame(width: 640, height: 560)
+        }
+    }
+
+    private func pickAndSend() {
+        let p = NSOpenPanel()
+        p.allowsMultipleSelection = true
+        p.canChooseDirectories = false
+        p.prompt = "Send"
+        if p.runModal() == .OK { store.sendFiles(p.urls) }
+    }
+}
+
+public extension Notification.Name {
+    static let tandemShowPairing = Notification.Name("tandem.pairing")
+}
+
+// MARK: sidebar
+
+struct Sidebar: View {
+    @Environment(PhoneStore.self) private var store
+    @Binding var section: Pane?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PhoneCard().padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
+            List(selection: $section) {
+                ForEach(Pane.allCases) { s in
+                    NavigationLink(value: s) {
+                        Label(s.title, systemImage: s.symbol)
+                    }
+                    .badge(badge(s))
+                }
+            }
+            .listStyle(.sidebar)
+        }
+    }
+
+    private func badge(_ s: Pane) -> Int {
+        switch s {
+        case .messages: return store.unreadThreads
+        case .notifications: return store.visibleNotifications.count
+        default: return 0
+        }
+    }
+}
+
+struct PhoneCard: View {
+    @Environment(PhoneStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                FoldGlyph(connected: store.connected)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.phoneName).font(.headline).lineLimit(1)
+                    HStack(spacing: 5) {
+                        Circle().fill(dotColor).frame(width: 7, height: 7)
+                        Text(connectionText).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if store.connected, store.status.battery >= 0 {
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        BatteryGlyph(level: store.status.battery, charging: store.status.charging)
+                        Text("\(store.status.battery)%").monospacedDigit()
+                    }
+                    if store.status.signal >= 0 {
+                        HStack(spacing: 4) {
+                            SignalBars(level: store.status.signal)
+                            if let n = store.status.network, !n.isEmpty { Text(n) }
+                        }
+                    }
+                    if store.status.wifi { Image(systemName: "wifi") }
+                    Spacer(minLength: 0)
+                    Image(systemName: ringerSymbol).foregroundStyle(.secondary).help("Ringer: \(store.status.ringer ?? "normal")")
+                }
+                .font(.caption)
+                HStack(spacing: 6) {
+                    Button { store.ring() } label: { Label("Ring", systemImage: "speaker.wave.2") }
+                        .help("Ring your phone at full volume, even on silent")
+                    Spacer(minLength: 0)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+        }
+        .padding(12)
+        .card(12)
+    }
+
+    private var ringerSymbol: String {
+        if store.status.dnd { return "moon.fill" }
+        switch store.status.ringer {
+        case "silent": return "bell.slash"
+        case "vibrate": return "iphone.radiowaves.left.and.right"
+        default: return "bell"
+        }
+    }
+
+    private var dotColor: Color {
+        switch store.state {
+        case .connected: return Brand.mint
+        case .waiting: return Brand.amber
+        case .unpaired: return .secondary
+        }
+    }
+
+    private var connectionText: String {
+        switch store.state {
+        case .connected(.lan): return "Connected · Wi-Fi"
+        case .connected(.relay): return "Connected · Internet"
+        case .waiting: return "Waiting for phone"
+        case .unpaired: return "Not paired"
+        }
+    }
+}
+
+/// A small open-Fold glyph drawn with shapes.
+struct FoldGlyph: View {
+    let connected: Bool
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(LinearGradient(colors: [Brand.indigo, Brand.indigo.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+            HStack(spacing: 1.5) {
+                RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.95)).frame(width: 8, height: 16)
+                RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.95)).frame(width: 8, height: 16)
+            }
+            if connected {
+                Circle().fill(Brand.mint).frame(width: 9, height: 9)
+                    .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 2))
+                    .offset(x: 14, y: 14)
+            }
+        }
+        .frame(width: 36, height: 36)
+    }
+}
+
+// MARK: banners
+
+struct CallBanner: View {
+    @Environment(PhoneStore.self) private var store
+    let call: CallState
+    @State private var now = Date()
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ContactAvatar(name: call.name ?? Phone.pretty(call.number), number: call.number, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(call.name ?? Phone.pretty(call.number)).font(.headline)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if call.state == "ringing" {
+                Button { store.decline() } label: { Image(systemName: "phone.down.fill").frame(width: 38, height: 38) }
+                    .buttonStyle(RoundAction(color: Brand.rose)).help("Decline")
+                Button { store.answer() } label: { Image(systemName: "phone.fill").frame(width: 38, height: 38) }
+                    .buttonStyle(RoundAction(color: Brand.mint)).help("Answer on your phone")
+            } else {
+                Button { store.hangUp() } label: { Image(systemName: "phone.down.fill").frame(width: 38, height: 38) }
+                    .buttonStyle(RoundAction(color: Brand.rose)).help("Hang up")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: 560)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Brand.hairline))
+        .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+        .onReceive(timer) { now = $0 }
+    }
+
+    private var subtitle: String {
+        switch call.state {
+        case "ringing": return "Incoming call · \(call.name != nil ? Phone.pretty(call.number) : store.phoneName)"
+        case "dialing": return "Calling… audio is on your phone"
+        default:
+            let s = Int64(now.timeIntervalSince(call.since))
+            return "On call · \(String(format: "%d:%02d", s / 60, s % 60)) · audio is on your phone"
+        }
+    }
+}
+
+struct RoundAction: ButtonStyle {
+    let color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .background(color.opacity(configuration.isPressed ? 0.75 : 1), in: Circle())
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+    }
+}
+
+struct OfflineBanner: View {
+    @Environment(PhoneStore.self) private var store
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text("Waiting for **\(store.phoneName)**. Open Tandem on the phone; it connects over Wi-Fi or the internet.")
+                .font(.callout)
+            Spacer()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: 620)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.hairline))
+    }
+}
+
+struct TransferBanner: View {
+    let info: TransferInfo
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: info.incoming ? "arrow.down.circle" : "arrow.up.circle").foregroundStyle(Brand.indigo)
+            Text(info.name).lineLimit(1).font(.callout)
+            ProgressView(value: info.fraction).frame(width: 140)
+            Text(Fmt.bytes(info.size)).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+    }
+}
+
+struct ToastStack: View {
+    @Environment(PhoneStore.self) private var store
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(store.toasts) { t in
+                Label(t.text, systemImage: t.icon)
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Brand.hairline))
+                    .shadow(color: .black.opacity(0.1), radius: 10, y: 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(.bottom, 18)
+        .animation(.spring(duration: 0.3), value: store.toasts)
+    }
+}

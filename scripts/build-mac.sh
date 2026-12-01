@@ -1,0 +1,51 @@
+#!/bin/bash
+# Builds Tandem.app (ad-hoc signed) into dist/ and installs it to ~/Applications.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SDK="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
+VERSION="1.0"
+BUILD="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
+
+cd "$ROOT/mac"
+SDKROOT="$SDK" swift build -c release --product Tandem 2>&1 | grep -E "error|warning: unre|Compiling|Build complete" | grep -v "build.db" || true
+BIN="$(SDKROOT="$SDK" swift build -c release --show-bin-path)/Tandem"
+[ -x "$BIN" ] || { echo "build failed"; exit 1; }
+
+APP="$ROOT/dist/Tandem.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/Tandem"
+cp "$ROOT/assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>io.tandem.mac</string>
+  <key>CFBundleName</key><string>Tandem</string>
+  <key>CFBundleDisplayName</key><string>Tandem</string>
+  <key>CFBundleExecutable</key><string>Tandem</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSSupportsAutomaticTermination</key><false/>
+  <key>NSLocalNetworkUsageDescription</key><string>Tandem talks to your phone directly over your Wi-Fi.</string>
+  <key>NSBonjourServices</key><array><string>_tandem._tcp</string></array>
+  <key>NSUserNotificationAlertStyle</key><string>alert</string>
+</dict>
+</plist>
+EOF
+codesign --force --deep --sign - --identifier io.tandem.mac "$APP" >/dev/null 2>&1
+codesign --verify "$APP" && echo "signed (ad-hoc): $APP"
+
+if [ "${NO_INSTALL:-0}" != "1" ]; then
+  mkdir -p "$HOME/Applications"
+  rm -rf "$HOME/Applications/Tandem.app"
+  cp -R "$APP" "$HOME/Applications/Tandem.app"
+  echo "installed: ~/Applications/Tandem.app"
+fi
