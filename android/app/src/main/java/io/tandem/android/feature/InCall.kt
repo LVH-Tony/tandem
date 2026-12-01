@@ -178,7 +178,7 @@ object AudioCtl {
                 // The modern API first; the legacy speakerphone switch is what some One UI builds honour mid-call.
                 if (toPhone) am.clearCommunicationDevice() else am.setCommunicationDevice(target!!)
                 @Suppress("DEPRECATION")
-                am.isSpeakerphoneOn = name(target ?: return true)?.first == "speaker"
+                am.isSpeakerphoneOn = !toPhone && target?.let { name(it)?.first } == "speaker"
             }
             else -> return false
         }
