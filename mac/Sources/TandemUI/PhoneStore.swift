@@ -23,6 +23,7 @@ public final class PhoneStore {
     public private(set) var contacts: [Contact] = []
     public private(set) var calls: [CallEntry] = []
     public private(set) var callState: CallState?
+    public private(set) var callControls: CallControls?
     public private(set) var photos: [PhotoItem] = []
     public private(set) var photosTotal = 0
     public private(set) var photosLoading = false
@@ -193,6 +194,8 @@ public final class PhoneStore {
                 if st == "ringing", !wasRinging || callState?.number != number { notifier?.postCall(cs) }
                 if st == "offhook" { notifier?.removeCall() }
             }
+        case "call.controls":
+            callControls = try? f.decode(CallControls.self)
         case "photos.changed":
             photoRefreshTask?.cancel()
             photoRefreshTask = Task {
@@ -505,6 +508,15 @@ public final class PhoneStore {
     public func mute(_ pkg: String) {
         mutedApps.insert(pkg)
         notifier?.removeAll(pkg: pkg, in: notifications)
+    }
+
+    public func setMute(_ on: Bool) { link.send(["t": "call.mute", "on": .bool(on)]) }
+    public func setHold(_ on: Bool) { link.send(["t": "call.hold", "on": .bool(on)]) }
+    public func dtmf(_ digit: String) { link.send(["t": "call.dtmf", "digit": .string(digit)]) }
+    public func route(_ r: CallControls.Route) {
+        var h: [String: JSON] = ["t": "call.route", "route": .string(r.route)]
+        if let a = r.address { h["address"] = .string(a) }
+        link.send(.object(h))
     }
 
     public func answer() { link.send(["t": "call.answer"]) }

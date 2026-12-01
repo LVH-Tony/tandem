@@ -63,6 +63,7 @@ object Calls {
                 lastState = st
                 val n = number ?: lastNumber
                 Hub.send(msg("call.state", "state" to st, "number" to n, "name" to Contacts.nameFor(c, n), "incoming" to incoming))
+                InCall.push()
                 if (st == "ringing") Hub.log("call", "Incoming call from ${Contacts.nameFor(c, n) ?: n ?: "unknown"}")
                 if (st == "idle") { incoming = false; lastNumber = null }
         }
@@ -76,6 +77,10 @@ object Calls {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     fun handle(ctx: Context, f: Frame) {
+        // With the call-companion role, Telecom's own call object is the reliable way in.
+        if (InCall.handle(ctx, f)) return
+        if (AudioCtl.handle(ctx, f)) return
+        if (f.type in setOf("call.dtmf", "call.hold")) return Hub.fail(f, "not available on this phone")
         val tm = ctx.getSystemService(TelecomManager::class.java)
         when (f.type) {
             "call.answer" -> tm.acceptRingingCall()

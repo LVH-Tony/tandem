@@ -152,6 +152,20 @@ public struct CallState: Equatable, Sendable {
     public var since: Date
 }
 
+/// Live in-call controls, available when the phone app holds the call-companion role.
+public struct CallControls: Codable, Equatable, Sendable {
+    public struct Route: Codable, Equatable, Sendable, Hashable { public var route: String; public var name: String; public var address: String? }
+    public var available: Bool
+    public var active: Bool
+    public var held: Bool
+    public var canHold: Bool
+    public var muted: Bool
+    public var route: String?
+    public var bluetoothActive: String?
+    public var routes: [Route]
+    public var keypad: Bool?
+}
+
 public struct PhotoItem: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var kind: String

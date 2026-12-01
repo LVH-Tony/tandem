@@ -287,6 +287,7 @@ struct CallBanner: View {
     @Environment(PhoneStore.self) private var store
     let call: CallState
     @State private var now = Date()
+    @State private var keypad = false
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -308,11 +309,50 @@ struct CallBanner: View {
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if call.state != "ringing" { controlsRow.padding(.horizontal, 16).padding(.bottom, 12) }
+        }
         .frame(maxWidth: 560)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Brand.hairline))
         .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
         .onReceive(timer) { now = $0 }
+    }
+
+    @ViewBuilder private var controlsRow: some View {
+        if let c = store.callControls, c.available {
+            HStack(spacing: 8) {
+                CallToggle(icon: c.muted ? "mic.slash.fill" : "mic.fill", label: c.muted ? "Unmute" : "Mute", on: c.muted) { store.setMute(!c.muted) }
+                Menu {
+                    ForEach(c.routes, id: \.self) { r in
+                        Button { store.route(r) } label: {
+                            if isCurrent(r, c) { Label(r.name, systemImage: "checkmark") } else { Text(r.name) }
+                        }
+                    }
+                } label: {
+                    CallToggleLabel(icon: routeIcon(c.route), label: routeName(c), on: c.route == "speaker" || c.route == "bluetooth")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                if c.keypad == true {
+                    CallToggle(icon: "circle.grid.3x3.fill", label: "Keypad", on: keypad) { keypad.toggle() }
+                        .popover(isPresented: $keypad, arrowEdge: .bottom) { KeypadPopover() }
+                }
+                if c.canHold || c.held {
+                    CallToggle(icon: c.held ? "play.fill" : "pause.fill", label: c.held ? "Resume" : "Hold", on: c.held) { store.setHold(!c.held) }
+                }
+            }
+        }
+    }
+
+    private func isCurrent(_ r: CallControls.Route, _ c: CallControls) -> Bool {
+        r.route == c.route && (r.address == nil || r.address == c.bluetoothActive)
+    }
+    private func routeIcon(_ r: String?) -> String {
+        switch r { case "speaker": return "speaker.wave.3.fill"; case "bluetooth": return "airpods"; case "headset": return "headphones"; default: return "iphone.gen3" }
+    }
+    private func routeName(_ c: CallControls) -> String {
+        if c.route == "bluetooth", let a = c.bluetoothActive, let r = c.routes.first(where: { $0.address == a }) { return r.name }
+        return c.routes.first { $0.route == c.route }?.name ?? "Phone"
     }
 
     private var subtitle: String {
@@ -323,6 +363,54 @@ struct CallBanner: View {
             let s = Int64(now.timeIntervalSince(call.since))
             return "On call · \(String(format: "%d:%02d", s / 60, s % 60)) · audio is on your phone"
         }
+    }
+}
+
+struct CallToggleLabel: View {
+    let icon: String
+    let label: String
+    let on: Bool
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+                .frame(width: 34, height: 34)
+                .foregroundStyle(on ? Color.white : Color.primary)
+                .background(on ? AnyShapeStyle(Brand.indigo) : AnyShapeStyle(Color.primary.opacity(0.08)), in: Circle())
+            Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(minWidth: 62)
+    }
+}
+
+struct CallToggle: View {
+    let icon: String
+    let label: String
+    let on: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { CallToggleLabel(icon: icon, label: label, on: on) }.buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+struct KeypadPopover: View {
+    @Environment(PhoneStore.self) private var store
+    @State private var typed = ""
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(typed.isEmpty ? " " : typed).font(.system(size: 20, weight: .medium, design: .rounded)).lineLimit(1)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(52), spacing: 10), count: 3), spacing: 10) {
+                ForEach(keys, id: \.self) { k in
+                    Button { typed += k; store.dtmf(k) } label: {
+                        Text(k).font(.system(size: 20, design: .rounded)).frame(width: 52, height: 52)
+                            .background(Color.primary.opacity(0.07), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(KeyEquivalent(Character(k)), modifiers: [])
+                }
+            }
+        }
+        .padding(16)
     }
 }
 
