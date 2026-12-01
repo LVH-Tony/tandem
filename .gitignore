@@ -1,0 +1,12 @@
+.DS_Store
+mac/.build/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+relay/node_modules/
+relay/.wrangler/
+dist/
+*.iml
+.idea/
