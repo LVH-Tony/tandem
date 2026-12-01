@@ -18,3 +18,20 @@ Everything so far ran on a Pixel 9 Pro Fold emulator (Android 16) against the re
 | 12 | Press Ring on the Mac with the phone on silent | It rings at full volume. Tap Stop |
 
 If a step fails, the Mac log is at `~/Library/Logs/Tandem/tandem.log`, and `adb logcat -s Tandem TandemLink TandemXfer` shows the phone side.
+
+## Results on the real Fold (SM-F976B, Android 17, One UI 8), 2026-12-02
+
+| Area | Result |
+|---|---|
+| Install over wireless adb, pair, setup checklist | pass |
+| Connection | pass: relay first, then direct Wi-Fi within 1 s to 34 s. A drop about once a minute (OkHttp pong deadline) was found and fixed; not re-verified over a long run |
+| SMS in and out | pass: Mac sends confirmed by the radio |
+| RCS chats | **found on this phone**: most chats are RCS, so the Messages pane looked empty. Fixed: chats are rebuilt from Google Messages notifications and replies go back as RCS. Pass |
+| Notifications | pass in the app. Mac banners need macOS permission (System Settings › Notifications › Tandem) |
+| Calls | pass: incoming with contact name, answer, hang up, dial from the Mac. Mute pass. **Speaker toggle untested** after the legacy-switch fallback; the first attempt was overridden by Telecom |
+| Keypad / hold / record | not possible without being the default dialer (no call-companion role on Android 17); owner chose mute + speaker only |
+| Clipboard | Mac → phone automatic: pass. Phone → Mac: one tap (tile, notification, share): pass. Automatic phone → Mac is impossible on One UI 8 (no log trigger), so it was removed |
+| Files | pass both ways (phone share → Mac Downloads, Mac → phone Downloads/Tandem) |
+| Find my phone | pass after fix: lock-screen page with Stop. Vibration that kept going after Stop was fixed |
+| Mac sidebar | pages did not switch: fixed with plain buttons; owner to confirm |
+| Not yet run | Wi-Fi off → relay → back to Wi-Fi, reboot recovery, photo auto-import, 30-minute locked delivery |
