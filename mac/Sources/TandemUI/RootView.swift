@@ -30,6 +30,8 @@ public struct RootView: View {
     @State private var section: Pane? = .messages
     @State private var showPairing = false
     @State private var dropTargeted = false
+    @State private var welcome = false
+    @State private var wasPaired: Bool?
 
     public init(section: Pane = .messages) { _section = State(initialValue: section) }
 
@@ -39,7 +41,9 @@ public struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 300)
         } detail: {
             ZStack(alignment: .top) {
-                Group {
+                VStack(spacing: 0) {
+                    if store.paired, !store.connected { OfflineBanner() }
+                    Group {
                     if !store.paired {
                         PairingView()
                     } else {
@@ -51,12 +55,13 @@ public struct RootView: View {
                         case .files: FilesView()
                         }
                     }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Brand.canvas)
                 VStack(spacing: 8) {
                     if let cs = store.callState { CallBanner(call: cs).transition(.move(edge: .top).combined(with: .opacity)) }
-                    if store.paired, !store.connected { OfflineBanner() }
                     ForEach(store.transfers.filter { !$0.finished && $0.failed == nil }) { t in TransferBanner(info: t) }
                 }
                 .padding(.top, 10)
@@ -64,6 +69,14 @@ public struct RootView: View {
                 .animation(.spring(duration: 0.35), value: store.callState)
             }
             .overlay(alignment: .bottom) { ToastStack() }
+            .overlay { if welcome { WelcomeCard().transition(.scale(scale: 0.92).combined(with: .opacity)) } }
+            .onChange(of: store.paired) { old, now in
+                // First pairing: celebrate briefly, then get out of the way.
+                if !old && now && !store.isPreview {
+                    withAnimation(.spring(duration: 0.45, bounce: 0.25)) { welcome = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { withAnimation(.easeOut(duration: 0.3)) { welcome = false } }
+                }
+            }
             .overlay {
                 if dropTargeted {
                     RoundedRectangle(cornerRadius: 18).strokeBorder(Brand.indigo, style: StrokeStyle(lineWidth: 3, dash: [10, 6]))
@@ -175,11 +188,11 @@ struct PhoneCard: View {
                 }
                 .font(.caption)
                 HStack(spacing: 6) {
-                    CardAction(icon: "speaker.wave.2.fill", label: "Ring") { store.ring() }
+                    CardAction(icon: "speaker.wave.2", label: "Ring") { store.ring() }
                         .help("Ring your phone at full volume, even on silent")
-                    CardAction(icon: "doc.on.clipboard.fill", label: "Clipboard") { store.sendClipboard() }
+                    CardAction(icon: "doc.on.clipboard", label: "Clipboard") { store.sendClipboard() }
                         .help("Send the Mac clipboard to your phone")
-                    CardAction(icon: "arrow.up.doc.fill", label: "Send") { pickAndSend(store) }
+                    CardAction(icon: "square.and.arrow.up", label: "Send") { pickAndSend(store) }
                         .help("Send files to your phone")
                 }
             }
@@ -328,11 +341,12 @@ struct OfflineBanner: View {
             Text("Waiting for **\(store.phoneName)**. Open Tandem on the phone. It connects over Wi-Fi or the internet.")
                 .font(.callout)
             Spacer()
+            Text("Showing what was last synced").font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .frame(maxWidth: 620)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.hairline))
+        .padding(.horizontal, 18).padding(.vertical, 9)
+        .frame(maxWidth: .infinity)
+        .background(Brand.amber.opacity(0.12))
+        .overlay(alignment: .bottom) { Rectangle().fill(Brand.amber.opacity(0.35)).frame(height: 1) }
     }
 }
 
@@ -374,4 +388,26 @@ public struct SidebarSnapshot: View {
     @State private var section: Pane? = .messages
     public init() {}
     public var body: some View { Sidebar(section: $section).background(Color(nsColor: .windowBackgroundColor)) }
+}
+
+struct WelcomeCard: View {
+    @Environment(PhoneStore.self) private var store
+    @State private var drawn = false
+    var body: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Brand.mint.opacity(0.15)).frame(width: 86, height: 86)
+                Circle().trim(from: 0, to: drawn ? 1 : 0).stroke(Brand.mint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).frame(width: 86, height: 86)
+                Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(Brand.mint)
+                    .scaleEffect(drawn ? 1 : 0.4).opacity(drawn ? 1 : 0)
+            }
+            Text("\(store.phoneName) is linked").font(.title2.weight(.bold))
+            Text("Texts, calls, notifications and photos now show up here.").font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(34)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.18), radius: 30, y: 12)
+        .onAppear { withAnimation(.easeOut(duration: 0.7)) { drawn = true } }
+    }
 }

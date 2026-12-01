@@ -46,7 +46,7 @@ func samplePhoto(_ i: Int, dir photoDir: URL?) -> NSImage {
 
 
 public extension PreviewData {
-  static func sample(photos photoDir: URL? = nil, ringing: Bool = false) -> PreviewData {
+  static func sample(photos photoDir: URL? = nil, ringing: Bool = false, failedSend: Bool = false) -> PreviewData {
     var d = PreviewData()
     d.status.battery = 76
     d.status.charging = false
@@ -116,6 +116,9 @@ public extension PreviewData {
         FsEntry(name: "contract-v3-signed.pdf", dir: false, size: 1_204_331, mtime: ago(60 * 70)),
         FsEntry(name: "voice-memo-0412.m4a", dir: false, size: 3_912_004, mtime: ago(60 * 200)),
     ]
+    if failedSend {
+        d.messages["11"]?.append(SmsMessage(id: "a7", kind: "sms", address: "+84 90 123 4567", body: "Running 10 min late, order me the lemongrass tofu?", date: ago(1), box: 5, read: true, parts: nil))
+    }
     if ringing { d.callState = CallState(state: "ringing", number: "+84 90 123 4567", name: "Mai Nguyen", incoming: true, since: Date()) }
     return d
   }

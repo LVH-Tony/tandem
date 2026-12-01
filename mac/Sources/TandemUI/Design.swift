@@ -10,6 +10,8 @@ public enum Brand {
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.18, green: 0.83, blue: 0.65, alpha: 1) : NSColor(srgbRed: 0.07, green: 0.68, blue: 0.50, alpha: 1)
     })
     public static let amber = Color(red: 0.96, green: 0.62, blue: 0.0)
+    /// Outgoing bubbles: one deep indigo in both themes so white text stays readable (> 4.5:1).
+    public static let bubbleOut = Color(red: 0.27, green: 0.31, blue: 0.93)
     public static let rose = Color(red: 0.90, green: 0.28, blue: 0.30)
     public static let bubbleIn = Color(nsColor: NSColor(name: nil) { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.22, alpha: 1) : NSColor(srgbRed: 0.925, green: 0.93, blue: 0.95, alpha: 1)

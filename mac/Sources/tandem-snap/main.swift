@@ -56,4 +56,9 @@ MainActor.assumeIsolated {
     store.loadPreview(.sample(photos: photoDir, ringing: true))
     render(RootView(section: .messages).environment(store), size: size, name: "call", dark: false)
     render(RootView(section: .messages).environment(store), size: size, name: "call", dark: true)
+    // Disconnected phone with a send that failed: the unhappy path.
+    store.loadPreview(.sample(photos: photoDir, failedSend: true), offline: true)
+    render(RootView(section: .messages).environment(store), size: size, name: "offline", dark: false)
+    render(RootView(section: .messages).environment(store), size: size, name: "offline", dark: true)
 }
+

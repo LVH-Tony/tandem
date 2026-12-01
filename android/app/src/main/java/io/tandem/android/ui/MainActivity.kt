@@ -429,6 +429,14 @@ private fun SectionLabel(s: String) {
 @Composable
 private fun Hero(status: LinkStatus) {
     val ctx = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var lastState by remember { mutableStateOf(status.state) }
+    LaunchedEffect(status.state) {
+        if (status.state == LinkState.CONNECTED && lastState != LinkState.CONNECTED) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+        }
+        lastState = status.state
+    }
     val (title, chip, chipColor) = when (status.state) {
         LinkState.CONNECTED -> Triple(
             ctx.getString(R.string.hero_connected, status.mac ?: "Mac"),

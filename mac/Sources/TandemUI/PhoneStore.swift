@@ -290,6 +290,14 @@ public final class PhoneStore {
         }
     }
 
+    /// Re-sends a failed message from its thread.
+    public func retry(_ m: SmsMessage) {
+        guard let (tid, _) = messages.first(where: { $0.value.contains { $0.id == m.id } }) else { return }
+        messages[tid]?.removeAll { $0.id == m.id }
+        let addrs = threads.first { $0.id == tid }?.addresses ?? [m.address].compactMap { $0 }
+        Task { await sendSms(to: addrs, body: m.body, threadId: tid) }
+    }
+
     public func loadCalls() async {
         do {
             let f = try await link.request(["t": "call.log.req", "limit": 300], timeout: 30)
@@ -576,9 +584,9 @@ public final class PhoneStore {
 
     // MARK: preview data
 
-    public func loadPreview(_ data: PreviewData) {
+    public func loadPreview(_ data: PreviewData, offline: Bool = false) {
         isPreview = true
-        state = .connected(.lan)
+        state = offline ? .waiting : .connected(.lan)
         if link.pairing?.pairedAt == nil, var p = link.pairing { p.pairedAt = Date(); p.save(to: link.storeURL); link.reload() }
         pairingVersion += 1
         status = data.status

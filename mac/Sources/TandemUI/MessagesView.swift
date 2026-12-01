@@ -28,7 +28,7 @@ struct MessagesView: View {
                                detail: store.connected ? "Texts on your phone show up here." : "Connect your phone to see your texts.")
                 } else {
                     List(selection: $selected) {
-                        ForEach(filtered) { t in
+                        ForEach(filtered, id: \.id) { t in
                             ThreadRow(thread: t).tag(t.id)
                                 .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
                         }
@@ -86,12 +86,16 @@ struct ThreadRow: View {
                     Text(thread.snippet.isEmpty ? (thread.hasMms == true ? "Photo" : " ") : thread.snippet)
                         .font(.system(size: 12)).foregroundStyle(thread.unread ? .primary : .secondary).lineLimit(2)
                     Spacer(minLength: 4)
-                    if thread.unread { Circle().fill(Brand.indigo).frame(width: 8, height: 8).padding(.top, 4) }
+                    if thread.unread {
+                        Circle().fill(Brand.indigo).frame(width: 8, height: 8).padding(.top, 4)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
             }
         }
         .padding(.vertical, 5)
         .contentShape(Rectangle())
+        .animation(.spring(duration: 0.3), value: thread.unread)
     }
 }
 
@@ -135,11 +139,13 @@ struct ThreadView: View {
                             Bubble(message: m, showTail: i == list.count - 1 || list[i + 1].outgoing != m.outgoing,
                                    sender: thread.addresses.count > 1 && !m.outgoing ? (store.contactName(m.address) ?? Phone.pretty(m.address)) : nil)
                                 .id(m.id)
+                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: m.outgoing ? .bottomTrailing : .bottomLeading)), removal: .opacity))
                         }
                         if loading && list.isEmpty { ProgressView().padding(40) }
                         Color.clear.frame(height: 6).id("bottom")
                     }
                     .padding(.horizontal, 18).padding(.vertical, 8)
+                    .animation(.spring(duration: 0.32, bounce: 0.18), value: list.map(\.id))
                 }
                 .onChange(of: list.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
@@ -170,7 +176,8 @@ struct Composer: View {
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
                 .onSubmit { if canSend { onSend() } }
             Button(action: onSend) {
                 Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
@@ -207,13 +214,18 @@ struct Bubble: View {
                         .font(.system(size: 13.5))
                         .foregroundStyle(message.outgoing ? .white : .primary)
                         .padding(.horizontal, 13).padding(.vertical, 8)
-                        .background(message.outgoing ? AnyShapeStyle(Brand.indigo) : AnyShapeStyle(Brand.bubbleIn),
+                        .background(message.outgoing ? AnyShapeStyle(Brand.bubbleOut) : AnyShapeStyle(Brand.bubbleIn),
                                     in: BubbleShape(outgoing: message.outgoing, tail: showTail))
                         .opacity(message.pending ? 0.6 : 1)
                 }
                 if showTail || message.failed {
                     HStack(spacing: 4) {
-                        if message.failed { Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Brand.rose); Text("Not sent") }
+                        if message.failed {
+                            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Brand.rose)
+                            Text("Not sent ·")
+                            Button("Retry") { store.retry(message) }.buttonStyle(.link).font(.caption2.weight(.semibold))
+                                .disabled(!store.connected).help(store.connected ? "Send again" : "Waiting for your phone")
+                        }
                         else if message.pending { Text("Sending…") }
                         else { Text(Fmt.time.string(from: message.when)) }
                     }
