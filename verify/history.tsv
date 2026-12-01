@@ -1,0 +1,11 @@
+ts	id	event	commit	hash	note	result
+2026-12-01T16:06:02Z	roundtrip	add	593865f	d950f0a80a9eeb25	For every frame of 0 to 1 MiB, decrypt(encrypt(frame)) returns the same type, fields and body, on Swift and Kotlin	unchecked
+2026-12-01T16:06:02Z	tamper	add	593865f	d950f0a80a9eeb25	A frame is accepted only if its ChaCha20-Poly1305 tag verifies; flipping any byte makes both sides reject it	unchecked
+2026-12-01T16:06:02Z	replay	add	593865f	d950f0a80a9eeb25	Each direction's counter advances by one per accepted frame, so a replayed or reordered frame never decrypts and no (key, nonce) pair repeats	unchecked
+2026-12-01T16:06:03Z	wrongsecret	add	593865f	fd50c7c82e5b9860	A peer holding a different pairing secret derives different keys and hello proofs, so it can neither prove itself nor exchange frames	unchecked
+2026-12-01T16:06:03Z	vectors	add	593865f	de06d57fa2cecadb	Swift and Kotlin derive the same room id, auth key, session keys, hello proofs and ciphertexts as the Python reference vectors in protocol/vectors.json	unchecked
+2026-12-01T16:06:03Z	roundtrip	run	593865f	d950f0a80a9eeb25	exit 0, 4.9 s	holds
+2026-12-01T16:06:08Z	tamper	run	593865f	d950f0a80a9eeb25	exit 0, 4 s	holds
+2026-12-01T16:06:12Z	replay	run	593865f	d950f0a80a9eeb25	exit 0, 2.7 s	holds
+2026-12-01T16:06:14Z	wrongsecret	run	593865f	fd50c7c82e5b9860	exit 0, 2.8 s	holds
+2026-12-01T16:06:17Z	vectors	run	593865f	de06d57fa2cecadb	exit 0, 3.8 s	holds

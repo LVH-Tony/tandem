@@ -136,7 +136,11 @@ struct Sidebar: View {
             List(selection: $section) {
                 ForEach(Pane.allCases) { s in
                     NavigationLink(value: s) {
-                        Label(s.title, systemImage: s.symbol)
+                        Label {
+                            Text(s.title).foregroundStyle(.primary)
+                        } icon: {
+                            Image(systemName: s.symbol).foregroundStyle(Brand.indigo)
+                        }
                     }
                     .badge(badge(s))
                 }

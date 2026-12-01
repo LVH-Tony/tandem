@@ -41,7 +41,7 @@ object Sms {
         val o = object : ContentObserver(h) {
             override fun onChange(selfChange: Boolean) {
                 h.removeCallbacks(pending)
-                h.postDelayed(pending, 700)
+                h.postDelayed(pending, 200)
             }
         }
         runCatching { ctx.contentResolver.registerContentObserver(Uri.parse("content://mms-sms/"), true, o) }

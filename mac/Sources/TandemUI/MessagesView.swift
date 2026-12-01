@@ -222,8 +222,9 @@ struct Bubble: View {
                     HStack(spacing: 4) {
                         if message.failed {
                             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Brand.rose)
-                            Text("Not sent ·")
-                            Button("Retry") { store.retry(message) }.buttonStyle(.link).font(.caption2.weight(.semibold))
+                            Text("Not sent")
+                            Button { store.retry(message) } label: { Label("Retry", systemImage: "arrow.clockwise") }
+                                .buttonStyle(.bordered).controlSize(.small).tint(Brand.rose)
                                 .disabled(!store.connected).help(store.connected ? "Send again" : "Waiting for your phone")
                         }
                         else if message.pending { Text("Sending…") }

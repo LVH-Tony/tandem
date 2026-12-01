@@ -1,0 +1,8 @@
+swift: FAIL roomId matches vector
+FAIL authKey matches vector
+ok   p2m key matches vector
+ok   m2p key matches vector
+ok   encrypt matches vector 0
+ok   encrypt matches vector 1
+ok   encrypt matches vector 2
+FAIL swift vectors
