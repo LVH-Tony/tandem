@@ -308,9 +308,22 @@ def t_photos(mac, tmp):
     m = mac.mark()
     adb("push", str(local), f"/sdcard/DCIM/Camera/{name}", check=True)
     sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/{name}")
+    # The emulator's scanner sometimes leaves a pushed file pending (hidden from apps); publish it like a camera would.
+    for _ in range(10):
+        time.sleep(0.5)
+        row = sh(f"content query --uri content://media/external/images/media --projection is_pending --where \"_display_name='{name}'\"")
+        if "is_pending=0" in row:
+            break
+        if "is_pending=1" in row:
+            sh(f"content update --uri content://media/external/images/media --bind is_pending:i:0 --where \"_display_name='{name}'\"")
     mac.wait_frame(lambda f: f.get("t") == "photos.changed", since=m, timeout=25)
-    f, _ = mac.req({"t": "photos.req", "offset": 0, "limit": 30})
-    item = next((i for i in f["items"] if i["name"] == name), None)
+    item = None
+    for _ in range(10):  # a change ping from earlier activity can land before this photo is indexed
+        f, _ = mac.req({"t": "photos.req", "offset": 0, "limit": 30})
+        item = next((i for i in f["items"] if i["name"] == name), None)
+        if item:
+            break
+        time.sleep(1)
     assert item, "new photo not listed"
     _, tsha = mac.req({"t": "photo.thumb.req", "pid": item["id"]})
     assert tsha, "no thumbnail bytes"
@@ -376,12 +389,87 @@ def t_share(mac):
 
 
 def t_ring(mac):
+    adb("logcat", "-c")  # only this invocation counts
     mac.send({"t": "ring", "on": True})
     time.sleep(2)
     out = adb("logcat", "-d", "-s", "Tandem:I")
     mac.send({"t": "ring", "on": False})
     assert "Ringing from the Mac" in out, "no ring log"
     return "rang and stopped"
+
+
+def t_notif_reply(mac):
+    """Reply to a real messaging-app notification through its RemoteInput action (the RCS reply path)."""
+    m = mac.mark()
+    tag = random.randrange(10000)
+    adb("emu", "sms", "send", "5557777", f"reply test {tag}")
+    f = mac.wait_frame(lambda f: f.get("t") == "notif.post" and f"reply test {tag}" in (f.get("text") or "")
+                       and any(a.get("input") for a in f.get("actions") or []), since=m, timeout=30)
+    action = next(a for a in f["actions"] if a.get("input"))
+    reply = f"answered from mac {tag}"
+    r, _ = mac.req({"t": "notif.action", "key": f["key"], "action": action["id"], "text": reply})
+    for _ in range(40):
+        if reply in sh(f"content query --uri content://sms --projection body --where \"body='{reply}'\""):
+            return f"{f['app']} sent the reply"
+        time.sleep(0.5)
+    raise AssertionError("reply never reached the SMS provider")
+
+
+def t_background(mac):
+    """App in the background and the device in Doze: the link must still carry an SMS."""
+    sh("input keyevent KEYCODE_HOME")
+    sh("dumpsys deviceidle force-idle")
+    time.sleep(8)
+    try:
+        assert mac.state().startswith("connected"), "dropped in background"
+        m = mac.mark()
+        body = f"while dozing {random.randrange(10000)}"
+        adb("emu", "sms", "send", "5551234", body)
+        mac.wait_frame(lambda f: f.get("t") == "sms.new" and f.get("message", {}).get("body") == body, since=m, timeout=30)
+    finally:
+        # unforce alone leaves the device in deep idle (which defers media scans etc.): reset Doze fully.
+        sh("dumpsys deviceidle unforce")
+        sh("dumpsys deviceidle disable")
+        sh("dumpsys deviceidle enable")
+        sh("input keyevent KEYCODE_WAKEUP")
+    return "SMS delivered while backgrounded + forced idle"
+
+
+def t_fold(mac):
+    """Folding and unfolding recreates the activity: the link must stay up and must not re-pair."""
+    sh(f"am start -n {PKG}/.ui.MainActivity")
+    adb("logcat", "-c")
+    for state in ["fold", "unfold", "fold", "unfold"]:
+        adb("emu", state)
+        time.sleep(2.5)
+    assert mac.state().startswith("connected"), "link dropped across fold changes"
+    out = adb("logcat", "-d", "-s", "Tandem:I")
+    assert "Paired with" not in out, "activity re-paired on recreate"
+    return "4 fold changes, still connected, no re-pair"
+
+
+def t_interrupted(mac, tmp):
+    """Killing the phone app mid-download must fail the Mac's request fast, not after 10 minutes."""
+    big = "/sdcard/Download/Tandem/e2e_big.bin"
+    if "e2e_big.bin" not in sh("ls /sdcard/Download/Tandem/"):
+        sh(f"dd if=/dev/urandom of={big} bs=1048576 count=60")
+    t0 = time.time()
+    mac.cmd(cmd="getfile", tag="big", h={"t": "fs.get", "path": "/Download/Tandem/e2e_big.bin"}, timeout=600)
+    time.sleep(1.5)
+    sh(f"am force-stop {PKG}")
+    end = time.time() + 20
+    while time.time() < end:
+        with mac.cv:
+            r = mac.replies.pop("big", None)
+        if r:
+            assert "error" in r, f"download claimed success after the phone died: {r}"
+            took = time.time() - t0
+            sh(f"am start -n {PKG}/.ui.MainActivity")
+            mac.wait_connected(timeout=40)
+            return f"failed after {took:.1f}s ({r['error']}), reconnected"
+        time.sleep(0.3)
+    sh(f"am start -n {PKG}/.ui.MainActivity")
+    raise AssertionError("download still waiting 20 s after the phone app died")
 
 
 def t_reconnect(mac_factory, store, port):
@@ -434,6 +522,10 @@ def main():
     if want("share"): run("share link to Mac", t_share, mac)
     if "clip" in only: run("clipboard round trip", t_clip, mac)  # opt-in: it touches the host clipboard
     if want("ring"): run("find my phone", t_ring, mac)
+    if want("reply"): run("reply to a messaging notification from the Mac", t_notif_reply, mac)
+    if want("background"): run("background + Doze keep the link", t_background, mac)
+    if want("fold"): run("fold/unfold while connected", t_fold, mac)
+    if want("interrupt"): run("interrupted download fails fast", t_interrupted, mac, tmp)
     if want("calls"): run("incoming call: answer + hang up from Mac", t_call, mac)
     if want("calls"): run("incoming call: decline from Mac", t_call_decline, mac)
     if want("calls"): run("dial from Mac", t_dial, mac)

@@ -177,6 +177,7 @@ struct PhotoViewer: View {
         }
         .frame(minWidth: 820, idealWidth: 980, minHeight: 620, idealHeight: 760)
         .task(id: photo.id) { await load() }
+        .onDisappear { player?.pause(); if let fileURL { Transfers.discard(fileURL) } }
     }
 
     private var index: Int { all.firstIndex(where: { $0.id == photo.id }) ?? 0 }
@@ -194,6 +195,7 @@ struct PhotoViewer: View {
     }
 
     private func load() async {
+        if let old = fileURL { Transfers.discard(old) }  // the previous photo's temp original
         image = nil; player = nil; fileURL = nil; failed = nil; progress = 0
         do {
             let u = try await store.original(photo) { p in Task { @MainActor in progress = p } }

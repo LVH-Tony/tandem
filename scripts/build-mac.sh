@@ -7,9 +7,14 @@ VERSION="1.0"
 BUILD="$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
 
 cd "$ROOT/mac"
-SDKROOT="$SDK" swift build -c release --product Tandem 2>&1 | grep -E "error|warning: unre|Compiling|Build complete" | grep -v "build.db" || true
 BIN="$(SDKROOT="$SDK" swift build -c release --show-bin-path)/Tandem"
-[ -x "$BIN" ] || { echo "build failed"; exit 1; }
+rm -f "$BIN"   # never package a stale binary
+LOG="$(mktemp)"
+if ! SDKROOT="$SDK" swift build -c release --product Tandem >"$LOG" 2>&1; then
+  grep -E "error" "$LOG" | head -20; echo "build failed (full log: $LOG)"; exit 1
+fi
+grep -E "Build complete" "$LOG" || true
+[ -x "$BIN" ] || { echo "build produced no binary"; exit 1; }
 
 APP="$ROOT/dist/Tandem.app"
 rm -rf "$APP"

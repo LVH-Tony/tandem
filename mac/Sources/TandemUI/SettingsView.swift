@@ -88,7 +88,7 @@ public struct SettingsView: View {
                 }
                 .labelStyle(.titleAndIcon)
                 Section("Privacy") {
-                    Text("Phone and Mac share a key made when you scan the code. On the same Wi-Fi they talk directly. Elsewhere they use a relay that only ever sees encrypted bytes.")
+                    Text("Phone and Mac share a key made when you scan the code. On the same Wi-Fi they talk directly. Elsewhere they use a relay that never sees names or content, only a random room id and the timing and size of encrypted frames. Files over 200 MB need the same Wi-Fi.")
                         .font(.callout)
                     LabeledContent("Relay", value: store.link.pairing?.relayURL ?? Pairing.defaultRelay)
                 }

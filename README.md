@@ -1,6 +1,6 @@
 # Tandem
 
-Phone Link for your Mac and your Galaxy Z Fold 8. Texts, calls, notifications, photos, clipboard and files from the phone, in one native Mac window and the menu bar. End-to-end encrypted: on the same Wi-Fi the two talk directly, and anywhere else through a relay that only ever sees encrypted bytes.
+Phone Link for your Mac and your Galaxy Z Fold 8. Texts, calls, notifications, photos, clipboard and files from the phone, in one native Mac window and the menu bar. End-to-end encrypted: on the same Wi-Fi the two talk directly, and anywhere else through a relay that never sees names or content, only a random room id and the timing and size of encrypted frames.
 
 ## Install
 

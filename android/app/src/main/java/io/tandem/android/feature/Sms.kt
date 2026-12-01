@@ -17,6 +17,9 @@ import io.tandem.android.core.msg
  * (SMS only; the system writes sent messages to the provider for non-default apps).
  */
 object Sms {
+    const val MAX_SEGMENTS = 10
+    const val MAX_RECIPIENTS = 10
+
     private val CONVERSATIONS: Uri = Uri.parse("content://mms-sms/conversations?simple=true")
     private val CANONICAL: Uri = Uri.parse("content://mms-sms/canonical-addresses")
     private val SMS: Uri = Uri.parse("content://sms")
@@ -141,6 +144,10 @@ object Sms {
                 val addrs = (0 until (arr?.length() ?: 0)).map { arr!!.getString(it) }.filter { it.isNotBlank() }
                 if (addrs.isEmpty() || body.isBlank()) return Hub.fail(f, "nothing to send")
                 val sm = ctx.getSystemService(SmsManager::class.java)
+                // Carriers bill per segment: refuse anything that would fan out into a pile of texts.
+                val segments = sm.divideMessage(body).size
+                if (segments > MAX_SEGMENTS) return Hub.fail(f, "too long: $segments texts (limit $MAX_SEGMENTS)")
+                if (addrs.size > MAX_RECIPIENTS) return Hub.fail(f, "too many recipients (limit $MAX_RECIPIENTS)")
                 for (a in addrs) {
                     val parts = sm.divideMessage(body)
                     if (parts.size > 1) sm.sendMultipartTextMessage(a, null, parts, null, null) else sm.sendTextMessage(a, null, body, null, null)

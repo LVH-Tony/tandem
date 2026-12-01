@@ -25,7 +25,7 @@ Keys come from the secret with HKDF-SHA256 and salt `tandem-v1`:
 Each new connection starts with the phone sending a **text** hello. The Mac answers each phone hello with its own, carrying `echo` = the phone nonce it answers, so a phone that sent two hellos keeps only the matching answer:
 
 ```json
-{"t":"hello","v":1,"role":"phone","nonce":"<b64 16 bytes>","proof":"<b64>","name":"Galaxy Z Fold8"}
+{"t":"hello","v":1,"role":"phone","nonce":"<b64 16 bytes>","proof":"<b64>"}
 ```
 
 `proof = HMAC-SHA256(authKey, "hello|" + role + "|" + nonceBytes)`. A side that gets a bad proof closes the connection. A side that is the wrong role closes it too.
@@ -36,6 +36,10 @@ Session keys, with `salt = phoneNonce || macNonce` (32 bytes):
 - `m2p = HKDF(secret, salt, "m2p", 32)` Mac → phone
 
 On the relay, either side sends a fresh hello whenever it gets `peer joined`, and drops the session on `peer left`.
+
+Hellos carry no names. Right after the handshake each side sends `{"t":"hi","name":…}` as its first encrypted frame.
+
+What the relay can see: the room id (a random value derived from the secret), the role, hello nonces and proofs, and the timing and size of frames. It cannot see names or any content.
 
 ## Frames
 
@@ -77,10 +81,11 @@ Header fields: `t` type (required), `id` request id, `re` the id it answers. `id
 | xfer.chunk | both | xid, seq | ≤ 256 KiB |
 | xfer.ack | both | xid, seq | |
 | xfer.end | both | xid, sha256 | |
+| xfer.done | both | xid, ok, error? (the receiver verified the checksum and stored the file; a send succeeds only on ok) | |
 | xfer.cancel | both | xid, reason | |
 | clip | both | text | |
 | share.url / share.text | p→m | url / text | |
 | ring | m→p | on | |
 | err | both | re, msg | |
 
-Transfers keep at most 16 chunks unacknowledged. The receiver acks every 4th chunk and the last one.
+Transfers keep at most 16 chunks unacknowledged. The receiver acks every 4th chunk and the last one, then answers `xfer.done`. Over the relay, files above 200 MB are refused before any data is sent, and a receiver never accepts more bytes than the declared size.

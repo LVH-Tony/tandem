@@ -67,7 +67,7 @@ object Hub {
     /** Called by LinkService once it is in the foreground. */
     fun startLink() {
         if (link != null) return
-        val l = Link(app, scope, ::route, ::onConnected)
+        val l = Link(app, scope, ::route, ::onConnected) { transfers.failAll() }
         link = l
         scope.launch { l.status.collect { _status.value = it } }
         l.start()

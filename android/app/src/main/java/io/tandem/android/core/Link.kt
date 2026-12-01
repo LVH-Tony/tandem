@@ -70,7 +70,9 @@ internal class Conn(http: OkHttpClient, url: String, val kind: String) {
 }
 
 /** An authenticated encrypted session over one Conn. */
-class Session internal constructor(internal val conn: Conn, private val crypto: SessionCrypto, val kind: String, val macName: String) {
+class Session internal constructor(internal val conn: Conn, private val crypto: SessionCrypto, val kind: String, macName: String) {
+    @Volatile var macName: String = macName
+        internal set
     @Volatile var alive = true
         internal set
     @Volatile var lastRx = System.currentTimeMillis()
@@ -104,6 +106,7 @@ class Link(
     private val scope: CoroutineScope,
     private val onFrame: (Frame) -> Unit,
     private val onConnected: () -> Unit,
+    private val onClosed: (Session) -> Unit = {},
 ) {
     private val http = OkHttpClient.Builder()
         .pingInterval(20, TimeUnit.SECONDS)
@@ -213,6 +216,8 @@ class Link(
 
     private fun activate(s: Session) {
         session = s
+        // Device names travel only inside the encrypted session, never in the plaintext hello.
+        s.send(msg("hi", "name" to phoneName))
         _status.value = LinkStatus(LinkState.CONNECTED, kind = s.kind, mac = s.macName)
         Log.i(TAG, "connected over ${s.kind} to ${s.macName}")
         scope.launch(Dispatchers.IO) { pump(s) }
@@ -232,6 +237,12 @@ class Link(
                     }
                     s.lastRx = System.currentTimeMillis()
                     when (f.type) {
+                        "hi" -> {
+                            f.str("name")?.takeIf { it.isNotBlank() }?.let { n ->
+                                s.macName = n
+                                if (session === s) _status.value = _status.value.copy(mac = n)
+                            }
+                        }
                         "ping" -> s.send(msg("pong"))
                         "pong" -> {}
                         else -> try {
@@ -250,6 +261,7 @@ class Link(
             }
         }
         s.alive = false
+        onClosed(s)
         kick()
     }
 
@@ -300,7 +312,7 @@ class Link(
                                     return@withTimeoutOrNull null
                                 }
                                 val (p2m, m2p) = TandemCrypto.sessionKeys(p.secret, nonce, macNonce)
-                                return@withTimeoutOrNull Session(conn, SessionCrypto(p2m, m2p), kind, j.optString("name", p.macName))
+                                return@withTimeoutOrNull Session(conn, SessionCrypto(p2m, m2p), kind, p.macName)
                             }
                         }
                     }
@@ -319,7 +331,6 @@ class Link(
             .put("t", "hello").put("v", 1).put("role", "phone")
             .put("nonce", b64(nonce))
             .put("proof", b64(TandemCrypto.proof(p.authKey, "phone", nonce)))
-            .put("name", phoneName)
         conn.ws.send(hello.toString())
     }
 

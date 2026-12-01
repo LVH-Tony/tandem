@@ -39,6 +39,9 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Tandem"
         android:supportsRtl="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="true"
         tools:targetApi="36">
 

@@ -23,13 +23,19 @@ class Transfers(
     companion object {
         const val CHUNK = 256 * 1024
         const val WINDOW = 16
+        /** Files over the relay are capped; LAN has no cap. */
+        const val RELAY_CAP = 200L * 1024 * 1024
     }
 
     private class Out {
         @Volatile var acked = -1
         @Volatile var cancelled = false
         val signal = Channel<Unit>(Channel.CONFLATED)
+        val done = kotlinx.coroutines.CompletableDeferred<String?>()  // null = stored OK, else the error
     }
+
+    /** Why the last send failed, for the UI. */
+    @Volatile var lastError: String? = null
 
     private class In(val out: OutputStream, val uri: Uri, val name: String, val size: Long) {
         val md: MessageDigest = MessageDigest.getInstance("SHA-256")
@@ -43,6 +49,12 @@ class Transfers(
     /** Streams [input] to the Mac. [re] ties it to a request (photo.full.req / fs.get). */
     suspend fun send(name: String, size: Long, mime: String, purpose: String, re: String?, input: InputStream): Boolean {
         val s = link() ?: return false
+        if (s.kind == "relay" && size > RELAY_CAP) {
+            lastError = "too large for the internet relay (200 MB)"
+            input.close()
+            if (re != null) s.send(msg("err", "re" to re, "msg" to "too large for the internet relay (200 MB). Connect on the same Wi-Fi."))
+            return false
+        }
         val xid = "p" + UUID.randomUUID().toString().take(10)
         val o = Out()
         outgoing[xid] = o
@@ -74,6 +86,10 @@ class Transfers(
             }
             val sha = md.digest().joinToString("") { "%02x".format(it) }
             s.send(msg("xfer.end", "xid" to xid, "sha256" to sha))
+            // Success means the Mac verified and stored it, not just that we finished writing.
+            val err = withTimeoutOrNull(60_000) { o.done.await() } ?: run { lastError = "the Mac did not confirm"; return false }
+            if (err.isNotEmpty()) { lastError = err; return false }
+            lastError = null
             return true
         } catch (e: Exception) {
             Log.w("TandemXfer", "send failed: ${e.message}")
@@ -84,16 +100,28 @@ class Transfers(
         }
     }
 
+    /** The session dropped: stop sends, delete half-written files. */
+    fun failAll() {
+        outgoing.values.forEach { it.cancelled = true; it.signal.trySend(Unit); it.done.complete("phone and Mac disconnected") }
+        incoming.values.forEach { runCatching { it.out.close() }; runCatching { ctx.contentResolver.delete(it.uri, null, null) } }
+        incoming.clear()
+    }
+
     fun handle(f: Frame) {
         val xid = f.str("xid") ?: return
         when (f.type) {
             "xfer.ack" -> outgoing[xid]?.let { it.acked = maxOf(it.acked, f.int("seq", -1)); it.signal.trySend(Unit) }
+            "xfer.done" -> outgoing[xid]?.done?.complete(if (f.bool("ok")) "" else (f.str("error") ?: "the Mac could not save it"))
             "xfer.cancel" -> {
-                outgoing[xid]?.let { it.cancelled = true; it.signal.trySend(Unit) }
+                outgoing[xid]?.let { it.cancelled = true; it.signal.trySend(Unit); it.done.complete(f.str("reason") ?: "cancelled") }
                 incoming.remove(xid)?.let { runCatching { it.out.close() }; ctx.contentResolver.delete(it.uri, null, null) }
             }
             "xfer.start" -> {
                 val name = (f.str("name") ?: "file").substringAfterLast('/').ifBlank { "file" }
+                if (link()?.kind == "relay" && f.long("size") > RELAY_CAP) {
+                    link()?.send(msg("xfer.cancel", "xid" to xid, "reason" to "too large for the internet relay (200 MB); use the same Wi-Fi"))
+                    return
+                }
                 val mime = f.str("mime") ?: "application/octet-stream"
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -116,6 +144,13 @@ class Transfers(
                     incoming.remove(xid)
                     return
                 }
+                if (t.written + f.body.size > t.size + CHUNK) {
+                    link()?.send(msg("xfer.cancel", "xid" to xid, "reason" to "more data than declared"))
+                    incoming.remove(xid)
+                    runCatching { t.out.close() }
+                    ctx.contentResolver.delete(t.uri, null, null)
+                    return
+                }
                 t.out.write(f.body)
                 t.md.update(f.body)
                 t.written += f.body.size
@@ -131,10 +166,12 @@ class Transfers(
                 if (want.isNotEmpty() && want != sha) {
                     ctx.contentResolver.delete(t.uri, null, null)
                     Log.w("TandemXfer", "checksum mismatch for ${t.name}")
+                    link()?.send(msg("xfer.done", "xid" to xid, "ok" to false, "error" to "checksum mismatch"))
                     return
                 }
-                ctx.contentResolver.update(t.uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                onReceived(t.name, t.uri, t.written)
+                val stored = ctx.contentResolver.update(t.uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) > 0
+                link()?.send(msg("xfer.done", "xid" to xid, "ok" to stored, "error" to if (stored) null else "phone could not store it"))
+                if (stored) onReceived(t.name, t.uri, t.written)
             }
         }
     }

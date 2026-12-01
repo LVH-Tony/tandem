@@ -18,9 +18,14 @@ public struct MenuBarView: View {
                 }
                 Spacer()
                 if store.connected, store.status.battery >= 0 {
-                    HStack(spacing: 4) {
-                        BatteryGlyph(level: store.status.battery, charging: store.status.charging)
-                        Text("\(store.status.battery)%").monospacedDigit().font(.callout.weight(.medium))
+                    HStack(spacing: 8) {
+                        if store.status.signal >= 0 { SignalBars(level: store.status.signal).help("Signal \(store.status.signal) of 4") }
+                        Image(systemName: ringerSymbol).foregroundStyle(.secondary).help(ringerHelp)
+                        HStack(spacing: 4) {
+                            BatteryGlyph(level: store.status.battery, charging: store.status.charging)
+                            Text("\(store.status.battery)%").monospacedDigit().font(.callout.weight(.medium))
+                        }
+                        .help(store.status.charging ? "Charging" : "On battery")
                     }
                 }
             }
@@ -62,6 +67,17 @@ public struct MenuBarView: View {
         .padding(14)
         .frame(width: 340)
     }
+
+    private var ringerSymbol: String {
+        if store.status.dnd { return "moon.fill" }
+        switch store.status.ringer {
+        case "silent": return "bell.slash"
+        case "vibrate": return "iphone.radiowaves.left.and.right"
+        default: return "bell"
+        }
+    }
+
+    private var ringerHelp: String { store.status.dnd ? "Do Not Disturb is on" : "Ringer: \(store.status.ringer ?? "normal")" }
 
     private var statusLine: String {
         var parts: [String] = [store.state == .connected(.lan) ? "Wi-Fi" : "Internet"]

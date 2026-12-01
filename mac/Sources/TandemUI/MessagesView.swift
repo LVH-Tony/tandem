@@ -151,7 +151,7 @@ struct ThreadView: View {
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
                 .task { await store.loadThread(thread.id); loading = false; proxy.scrollTo("bottom", anchor: .bottom) }
             }
-            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected) { send() }
+            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected, recipients: thread.addresses.count) { send() }
                 .focused($focused)
         }
         .onAppear { focused = true }
@@ -168,9 +168,25 @@ struct Composer: View {
     @Binding var draft: String
     let placeholder: String
     let enabled: Bool
+    var recipients = 1
     let onSend: () -> Void
+    @State private var confirm = false
+
+    private var segments: Int { SmsMath.segments(draft) }
+    private var tooLong: Bool { segments > SmsMath.maxSegments }
+
+    private func attempt() {
+        guard canSend else { return }
+        // Long or multi-recipient texts cost several billed SMS: confirm first.
+        if segments > 1 || recipients > 1 { confirm = true } else { onSend() }
+    }
 
     var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+        if segments > 1 || tooLong {
+            Text(tooLong ? "Too long: \(segments) texts (limit \(SmsMath.maxSegments))" : "Sends as \(segments) texts\(recipients > 1 ? " to each of \(recipients) people" : "")")
+                .font(.caption2).foregroundStyle(tooLong ? Brand.rose : .secondary).padding(.horizontal, 22).padding(.top, 6)
+        }
         HStack(alignment: .bottom, spacing: 10) {
             TextField(placeholder, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
@@ -178,8 +194,8 @@ struct Composer: View {
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
-                .onSubmit { if canSend { onSend() } }
-            Button(action: onSend) {
+                .onSubmit { attempt() }
+            Button(action: attempt) {
                 Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 32, height: 32)
                     .background(canSend ? Brand.indigo : Color.secondary.opacity(0.35), in: Circle())
@@ -190,10 +206,16 @@ struct Composer: View {
             .help("Send (Return)")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
+        }
         .background(.bar)
+        .confirmationDialog("Send \(segments * max(recipients, 1)) texts?", isPresented: $confirm) {
+            Button("Send") { onSend() }
+        } message: {
+            Text(recipients > 1 ? "This goes to \(recipients) people as separate texts, \(segments) each. Your carrier may bill each one." : "This message is long enough to go out as \(segments) texts. Your carrier may bill each one.")
+        }
     }
 
-    private var canSend: Bool { enabled && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool { enabled && !tooLong && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 struct Bubble: View {
@@ -316,7 +338,7 @@ struct NewMessageView: View {
             } else {
                 EmptyState(symbol: "square.and.pencil", title: "New message", detail: "Type a name from your phone's contacts, or a number.")
             }
-            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected && (!picked.isEmpty || !to.isEmpty)) {
+            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected && (!picked.isEmpty || !to.isEmpty), recipients: max(picked.count, 1)) {
                 addTyped()
                 let numbers = picked.map(\.number)
                 let text = draft

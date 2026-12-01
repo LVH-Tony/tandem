@@ -64,7 +64,7 @@ public final class PhoneLink {
         }
         restartRelay()
         pingTimer?.invalidate()
-        pingTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+        pingTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.heartbeat() }
         }
     }
@@ -110,7 +110,9 @@ public final class PhoneLink {
         for c in channels.values where c.kind == .lan { c.transport.close() }
         channels = channels.filter { $0.value.kind == .relay }
         for c in channels.values { c.crypto = nil }
+        let had = active != nil
         active = nil
+        if had { failPending() }
     }
 
     // MARK: channels + handshake
@@ -131,7 +133,7 @@ public final class PhoneLink {
             guard let self, let ch else { return }
             ch.crypto = nil
             if ch.kind == .lan { self.channels[key] = nil }
-            if self.active === ch { self.active = nil; self.pickActive() }
+            if self.active === ch { self.pickActive() }
         }
     }
 
@@ -141,7 +143,7 @@ public final class PhoneLink {
         case "peer":
             if j["state"]?.string == "left" {
                 ch.crypto = nil
-                if active === ch { active = nil; pickActive() }
+                if active === ch { pickActive() }
             }
         case "hello":
             handleHello(j, ch)
@@ -164,22 +166,23 @@ public final class PhoneLink {
         }
         let macNonce = TandemCrypto.random(16)
         let keys = TandemCrypto.sessionKeys(secret: p.secret, phoneNonce: phoneNonce, macNonce: macNonce)
+        // No names in the plaintext hello: the relay would see them. Names go in the first encrypted frame ("hi").
         let reply: JSON = [
-            "t": "hello", "v": 1, "role": "mac", "name": .string(macName),
+            "t": "hello", "v": 1, "role": "mac",
             "nonce": .string(macNonce.base64EncodedString()),
             "echo": .string(nonceS),
             "proof": .string(TandemCrypto.proof(authKey: p.authKey, role: "mac", nonce: macNonce).base64EncodedString()),
         ]
         ch.transport.sendText(reply.description)
         ch.crypto = SessionCrypto(sendKey: keys.m2p, recvKey: keys.p2m)
-        ch.peerName = j["name"]?.string
+        ch.peerName = pairing?.phoneName
         ch.readyAt = Date()
-        if let name = ch.peerName, pairing?.phoneName != name || pairing?.pairedAt == nil {
-            pairing?.phoneName = name
-            if pairing?.pairedAt == nil { pairing?.pairedAt = Date() }
+        if pairing?.pairedAt == nil {
+            pairing?.pairedAt = Date()
             pairing?.save(to: storeURL)
         }
-        Log.write("session ready over \(ch.kind) with \(ch.peerName ?? "?")")
+        if let wire = try? ch.crypto!.seal(Frame(["t": "hi", "name": .string(macName)]).encode()) { ch.transport.sendBinary(wire) }
+        Log.write("session ready over \(ch.kind)")
         lastRx = Date()
         pickActive(prefer: ch)
     }
@@ -188,11 +191,13 @@ public final class PhoneLink {
         let ready = channels.values.filter { $0.crypto != nil }
         let lan = ready.filter { $0.kind == .lan }.max { ($0.readyAt ?? .distantPast) < ($1.readyAt ?? .distantPast) }
         let next: Channel? = lan ?? prefer.flatMap { $0.crypto != nil ? $0 : nil } ?? ready.first
-        let changed = active !== next
+        let previous = active
+        let changed = previous !== next
         active = next
         if let a = active { state = .connected(a.kind) } else { state = pairing == nil ? .unpaired : .waiting }
+        // Requests and transfers in flight belong to the old session: fail them now, not at their timeouts.
+        if changed, previous != nil { failPending() }
         if changed, active != nil { onFrame?(Frame(["t": "_connected"])) }
-        if changed, active == nil { failPending() }
         // Old LAN sessions superseded by a newer one get closed.
         for c in channels.values where c.kind == .lan && c !== active && c.crypto != nil && (c.readyAt ?? .distantPast) < (active?.readyAt ?? .distantPast) {
             c.transport.close()
@@ -209,16 +214,22 @@ public final class PhoneLink {
             Log.write("dropping session (\(ch.kind)): \(error)")
             ch.crypto = nil
             if ch.kind == .lan { ch.transport.close() }
-            if active === ch { active = nil; pickActive() }
+            if active === ch { pickActive() }
             return
         }
         lastRx = Date()
         if ch !== active, ch.kind == .lan { pickActive(prefer: ch) }
-        dispatch(frame)
+        dispatch(frame, from: ch)
     }
 
-    private func dispatch(_ f: Frame) {
+    private func dispatch(_ f: Frame, from ch: Channel? = nil) {
         switch f.type {
+        case "hi":
+            if let name = f["name"]?.string, !name.isEmpty {
+                ch?.peerName = name
+                if pairing?.phoneName != name { pairing?.phoneName = name; pairing?.save(to: storeURL) }
+            }
+            return
         case "ping":
             send(["t": "pong"])
             return
@@ -231,6 +242,7 @@ public final class PhoneLink {
             transfers.handle(f)
             return
         }
+        if f.type == "err", let re = f.re, transfers.failExpecting(re: re, f["msg"]?.string ?? "error") { return }
         if let re = f.re, let c = pending.removeValue(forKey: re) {
             if f.type == "err" { c.resume(throwing: TandemError.remote(f["msg"]?.string ?? "error")) } else { c.resume(returning: f) }
             return
@@ -240,13 +252,12 @@ public final class PhoneLink {
 
     private func heartbeat() {
         guard active != nil else { return }
-        if Date().timeIntervalSince(lastRx) > 50 {
-            Log.write("link silent for 50s, dropping session")
+        if Date().timeIntervalSince(lastRx) > 35 {
+            Log.write("link silent for 35s, dropping session")
             if let a = active {
                 a.crypto = nil
                 if a.kind == .lan { a.transport.close() }
             }
-            active = nil
             pickActive()
             return
         }
@@ -257,6 +268,7 @@ public final class PhoneLink {
         let p = pending
         pending = [:]
         for c in p.values { c.resume(throwing: TandemError.notConnected) }
+        transfers.failAll()
     }
 
     // MARK: sending

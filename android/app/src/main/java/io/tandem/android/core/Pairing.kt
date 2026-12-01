@@ -16,7 +16,8 @@ data class Pairing(
 
     fun save(ctx: Context) {
         prefs(ctx).edit()
-            .putString("secret", Base64.encodeToString(secret, Base64.NO_WRAP))
+            .remove("secret")
+            .putString("secretEnc", Vault.seal(secret))
             .putString("mac", macName)
             .putString("hosts", hosts.joinToString(","))
             .putInt("port", port)
@@ -32,14 +33,18 @@ data class Pairing(
 
         fun load(ctx: Context): Pairing? {
             val p = prefs(ctx)
-            val s = p.getString("secret", null) ?: return null
-            return Pairing(
-                Base64.decode(s, Base64.NO_WRAP),
+            val secret = p.getString("secretEnc", null)?.let { runCatching { Vault.open(it) }.getOrNull() }
+                ?: p.getString("secret", null)?.let { Base64.decode(it, Base64.NO_WRAP) }  // migrate pre-Keystore installs
+                ?: return null
+            val pairing = Pairing(
+                secret,
                 p.getString("mac", "Mac") ?: "Mac",
                 (p.getString("hosts", "") ?: "").split(",").filter { it.isNotBlank() },
                 p.getInt("port", 47390),
                 p.getString("relay", "") ?: "",
             )
+            if (p.contains("secret")) pairing.save(ctx)
+            return pairing
         }
 
         fun clear(ctx: Context) = prefs(ctx).edit().clear().apply()
@@ -63,5 +68,37 @@ data class Pairing(
                 uri.getQueryParameter("r") ?: "",
             )
         }
+    }
+}
+
+/** Wraps the pairing secret with a non-exportable AES-GCM key in the Android Keystore. */
+object Vault {
+    private const val ALIAS = "tandem-pairing"
+
+    private fun key(): javax.crypto.SecretKey {
+        val ks = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
+        val gen = javax.crypto.KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            android.security.keystore.KeyGenParameterSpec.Builder(
+                ALIAS, android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT,
+            ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build(),
+        )
+        return gen.generateKey()
+    }
+
+    fun seal(plain: ByteArray): String {
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, key())
+        return Base64.encodeToString(c.iv + c.doFinal(plain), Base64.NO_WRAP)
+    }
+
+    fun open(sealed: String): ByteArray {
+        val all = Base64.decode(sealed, Base64.NO_WRAP)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, key(), javax.crypto.spec.GCMParameterSpec(128, all, 0, 12))
+        return c.doFinal(all, 12, all.size - 12)
     }
 }

@@ -140,6 +140,18 @@ struct PhotosReply: Decodable { var items: [PhotoItem]; var total: Int }
 struct FsReply: Decodable { var path: String; var entries: [FsEntry] }
 struct SmsNew: Decodable { var threadId: String; var message: SmsMessage }
 
+public enum SmsMath {
+    /// GSM-7 messages hold 160 chars (153 per part when split); anything else is UCS-2: 70 (67).
+    public static func segments(_ text: String) -> Int {
+        let gsm = CharacterSet(charactersIn: "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà^{}\\[~]|€")
+        let isGsm = text.unicodeScalars.allSatisfy { gsm.contains($0) }
+        let n = isGsm ? text.count : text.utf16.count
+        let single = isGsm ? 160 : 70, part = isGsm ? 153 : 67
+        return n <= single ? 1 : Int((Double(n) / Double(part)).rounded(.up))
+    }
+    public static let maxSegments = 10
+}
+
 public enum Phone {
     /// Last 9 digits, for matching numbers across formats.
     public static func key(_ number: String?) -> String {

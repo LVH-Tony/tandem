@@ -60,7 +60,7 @@ object Files {
         val input = ctx.contentResolver.openInputStream(uri) ?: return
         Hub.scope.launch {
             val ok = Hub.transfers.send(name, size, mime, "file", null, input)
-            Hub.log("file", if (ok) "Sent $name to the Mac" else "Could not send $name")
+            Hub.log("file", if (ok) "Sent $name to the Mac" else "Could not send $name: ${Hub.transfers.lastError ?: "not connected"}")
         }
     }
 
