@@ -19,6 +19,7 @@ public final class PhoneStore {
     public private(set) var notifications: [PhoneNotification] = []
     public private(set) var threads: [SmsThread] = []
     public private(set) var messages: [String: [SmsMessage]] = [:]
+    public private(set) var chats: [String: RcsChat] = PhoneStore.loadChats()
     public private(set) var contacts: [Contact] = []
     public private(set) var calls: [CallEntry] = []
     public private(set) var callState: CallState?
@@ -99,7 +100,12 @@ public final class PhoneStore {
     /// True once a phone has completed a handshake with the current pairing (a code alone is not a pairing).
     public var paired: Bool { _ = pairingVersion; return link.pairing?.pairedAt != nil }
     public var phoneName: String { status.device?.name ?? link.phoneName ?? "Your phone" }
-    public var unreadThreads: Int { threads.filter(\.unread).count }
+    public var unreadThreads: Int { threads.filter(\.unread).count + chats.values.filter(\.unread).count }
+
+    /// SMS threads and RCS chats together, newest first.
+    public var conversations: [Conversation] {
+        (threads.map(Conversation.sms) + chats.values.map(Conversation.chat)).sorted { $0.date > $1.date }
+    }
     public var visibleNotifications: [PhoneNotification] { notifications.filter { !mutedApps.contains($0.pkg) } }
 
     public func newPairing() -> String? {
@@ -143,6 +149,7 @@ public final class PhoneStore {
             notifications.sort { $0.time > $1.time }
             if notifications.count > 300 { notifications.removeLast(notifications.count - 300) }
             requestIcon(n.pkg)
+            if let c = n.chat { mergeChat(c, key: n.key) }
             if isNew, banners, !mutedApps.contains(n.pkg), n.call != true, n.silent != true,
                Date().timeIntervalSince(n.date) < 120 {
                 notifier?.post(n, icon: appIcons[n.pkg])
@@ -218,6 +225,77 @@ public final class PhoneStore {
         default:
             break
         }
+    }
+
+    // MARK: RCS chats (from notifications)
+
+    private static var chatsURL: URL { Pairing.storeURL.deletingLastPathComponent().appendingPathComponent("chats.json") }
+    static func loadChats() -> [String: RcsChat] {
+        guard let d = try? Data(contentsOf: chatsURL), let list = try? JSONDecoder().decode([RcsChat].self, from: d) else { return [:] }
+        return Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+    }
+    private func saveChats() {
+        guard !isPreview, let d = try? JSONEncoder().encode(Array(chats.values)) else { return }
+        try? d.write(to: Self.chatsURL, options: .atomic)
+    }
+
+    private static let selfNames: Set<String> = ["you", "me", "bạn", "tôi"]
+
+    private func mergeChat(_ c: NotifChat, key: String) {
+        // Google Messages notifies for plain SMS too. Wait a moment for the SMS provider; if the text is
+        // there, it is an SMS thread already and needs no chat copy.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, let last = c.messages.last else { return }
+            let isSms = self.threads.contains { t in
+                abs(t.date - last.time) < 300_000 && (t.snippet == last.text || (self.messages[t.id]?.last?.body == last.text))
+            }
+            if isSms && self.chats[c.id] == nil { return }
+            var chat = self.chats[c.id] ?? RcsChat(id: c.id, title: c.title, group: c.group ?? false, messages: [], unread: false, lastKey: nil)
+            chat.title = c.title.isEmpty ? chat.title : c.title
+            chat.lastKey = key
+            var added = false
+            for m in c.messages {
+                let mine = m.sender == nil || Self.selfNames.contains((m.sender ?? "").lowercased())
+                let msg = RcsChat.Msg(sender: mine ? nil : m.sender, text: m.text, time: m.time, outgoing: mine)
+                // The notification repeats earlier messages: keep each once (own replies were added locally).
+                if !chat.messages.contains(where: { $0.text == msg.text && ($0.time == msg.time || ($0.outgoing && msg.outgoing && abs($0.time - msg.time) < 120_000)) }) {
+                    chat.messages.append(msg)
+                    if !mine { added = true }
+                }
+            }
+            chat.messages.sort { $0.time < $1.time }
+            if chat.messages.count > 300 { chat.messages.removeFirst(chat.messages.count - 300) }
+            if added { chat.unread = true }
+            self.chats[c.id] = chat
+            self.saveChats()
+        }
+    }
+
+    public func markChatRead(_ id: String) {
+        guard chats[id]?.unread == true else { return }
+        chats[id]?.unread = false
+        saveChats()
+    }
+
+    /// Replies through the messaging app's notification (the only way in for RCS).
+    @discardableResult
+    public func replyChat(_ id: String, text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, var chat = chats[id] else { return false }
+        guard let n = notifications.first(where: { $0.chat?.id == id && $0.replyAction != nil }) ?? notifications.first(where: { $0.key == chat.lastKey && $0.replyAction != nil }),
+              let a = n.replyAction else {
+            toast("exclamationmark.bubble", "That chat's notification is gone on the phone. Reply there, or wait for their next message.")
+            return false
+        }
+        perform(n, action: a, text: t)
+        chat.messages.append(.init(sender: nil, text: t, time: Int64(Date().timeIntervalSince1970 * 1000), outgoing: true))
+        chats[id] = chat
+        saveChats()
+        return true
+    }
+
+    public func canReplyChat(_ id: String) -> Bool {
+        notifications.contains { $0.chat?.id == id && $0.replyAction != nil }
     }
 
     // MARK: refresh

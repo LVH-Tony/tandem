@@ -28,9 +28,15 @@ struct MessagesView: View {
                                detail: store.connected ? "Texts on your phone show up here." : "Connect your phone to see your texts.")
                 } else {
                     List(selection: $selected) {
-                        ForEach(filtered, id: \.id) { t in
-                            ThreadRow(thread: t).tag(t.id)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                        ForEach(filtered) { c in
+                            Group {
+                                switch c {
+                                case .sms(let t): ThreadRow(thread: t)
+                                case .chat(let chat): ChatRow(chat: chat)
+                                }
+                            }
+                            .tag(c.id)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
                         }
                     }
                     .listStyle(.inset)
@@ -44,10 +50,12 @@ struct MessagesView: View {
                 if composing {
                     NewMessageView { tid in
                         composing = false
-                        if let tid { selected = tid }
+                        if let tid { selected = "s:" + tid }
                     }
-                } else if let id = selected, let t = store.threads.first(where: { $0.id == id }) {
+                } else if let id = selected, id.hasPrefix("s:"), let t = store.threads.first(where: { "s:" + $0.id == id }) {
                     ThreadView(thread: t).id(t.id)
+                } else if let id = selected, id.hasPrefix("c:"), let chat = store.chats[String(id.dropFirst(2))] {
+                    ChatView(chat: chat).id(chat.id)
                 } else {
                     EmptyState(symbol: "bubble.left.and.bubble.right", title: "Pick a conversation",
                                detail: "Replies go out from your phone's own number, as regular texts.")
@@ -56,16 +64,23 @@ struct MessagesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onChange(of: selected) { _, id in
-            if let id { composing = false; store.markRead(id) }
+            guard let id else { return }
+            composing = false
+            if id.hasPrefix("s:") { store.markRead(String(id.dropFirst(2))) } else { store.markChatRead(String(id.dropFirst(2))) }
         }
-        .onAppear { if selected == nil, !composing { selected = store.threads.first?.id } }
-        .onChange(of: store.threads.first?.id) { _, first in if selected == nil, !composing { selected = first } }
+        .onAppear { if selected == nil, !composing { selected = store.conversations.first?.id } }
+        .onChange(of: store.conversations.first?.id) { _, first in if selected == nil, !composing { selected = first } }
     }
 
-    private var filtered: [SmsThread] {
+    private var filtered: [Conversation] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return store.threads }
-        return store.threads.filter { store.title(for: $0).lowercased().contains(q) || $0.snippet.lowercased().contains(q) || $0.addresses.joined().contains(q) }
+        guard !q.isEmpty else { return store.conversations }
+        return store.conversations.filter {
+            switch $0 {
+            case .sms(let t): return store.title(for: t).lowercased().contains(q) || t.snippet.lowercased().contains(q) || t.addresses.joined().contains(q)
+            case .chat(let c): return c.title.lowercased().contains(q) || c.messages.contains { $0.text.lowercased().contains(q) }
+            }
+        }
     }
 }
 
@@ -374,5 +389,88 @@ struct NewMessageView: View {
         guard !t.isEmpty, t.filter(\.isNumber).count >= 3 else { return }
         picked.append((store.contactName(t) ?? t, t))
         to = ""
+    }
+}
+
+struct ChatRow: View {
+    let chat: RcsChat
+    var body: some View {
+        HStack(spacing: 11) {
+            Avatar(name: chat.title, size: 40)
+                .overlay(alignment: .bottomTrailing) {
+                    Text("RCS").font(.system(size: 7.5, weight: .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 3).padding(.vertical, 1)
+                        .background(Brand.mint, in: Capsule()).offset(x: 3, y: 2)
+                }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(chat.title).font(.system(size: 13, weight: chat.unread ? .bold : .semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(Fmt.short(chat.when)).font(.caption).foregroundStyle(chat.unread ? Brand.indigo : .secondary)
+                }
+                HStack(alignment: .top) {
+                    Text(chat.snippet).font(.system(size: 12)).foregroundStyle(chat.unread ? .primary : .secondary).lineLimit(2)
+                    Spacer(minLength: 4)
+                    if chat.unread { Circle().fill(Brand.indigo).frame(width: 8, height: 8).padding(.top, 4) }
+                }
+            }
+        }
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+    }
+}
+
+/// An RCS conversation rebuilt from notifications. Replies go back through the messaging app as RCS.
+struct ChatView: View {
+    @Environment(PhoneStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let chat: RcsChat
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Avatar(name: chat.title, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(chat.title).font(.headline)
+                    Text("RCS chat · from notifications while Tandem runs").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 3) {
+                        ForEach(Array(chat.messages.enumerated()), id: \.element.id) { i, m in
+                            if i == 0 || !Calendar.current.isDate(chat.messages[i - 1].when, inSameDayAs: m.when) {
+                                Text(Fmt.dayHeader(m.when)).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.top, 14).padding(.bottom, 6)
+                            }
+                            let tail = i == chat.messages.count - 1 || chat.messages[i + 1].outgoing != m.outgoing
+                            Bubble(message: SmsMessage(id: m.id, kind: "rcs", address: nil, body: m.text, date: m.time, box: m.outgoing ? 2 : 1, read: true, parts: nil),
+                                   showTail: tail, sender: chat.group && !m.outgoing ? m.sender : nil)
+                                .id(m.id)
+                                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        }
+                        Color.clear.frame(height: 6).id("bottom")
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 8)
+                    .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.18), value: chat.messages.count)
+                }
+                .onChange(of: chat.messages.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+            if !store.canReplyChat(chat.id) {
+                Text("Reply here while their latest message is still in your phone's notifications.").font(.caption2).foregroundStyle(.secondary).padding(.top, 6)
+            }
+            Composer(draft: $draft, placeholder: "Chat message", enabled: store.connected && store.canReplyChat(chat.id)) {
+                let t = draft
+                draft = ""
+                store.replyChat(chat.id, text: t)
+            }
+            .focused($focused)
+        }
+        .onAppear { focused = true; store.markChatRead(chat.id) }
     }
 }

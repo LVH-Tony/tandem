@@ -27,6 +27,48 @@ public struct NotifAction: Codable, Hashable, Sendable {
     public var input: Bool
 }
 
+public struct NotifChatMessage: Codable, Hashable, Sendable {
+    public var sender: String?
+    public var text: String
+    public var time: Int64
+}
+
+public struct NotifChat: Codable, Hashable, Sendable {
+    public var id: String
+    public var title: String
+    public var group: Bool?
+    public var messages: [NotifChatMessage]
+}
+
+/// An RCS/chat conversation rebuilt from the messaging app's notifications (Android exposes no RCS history).
+public struct RcsChat: Codable, Identifiable, Hashable, Sendable {
+    public struct Msg: Codable, Hashable, Sendable, Identifiable {
+        public var sender: String?
+        public var text: String
+        public var time: Int64
+        public var outgoing: Bool
+        public var id: String { "\(time)-\(outgoing)-\(text.hashValue)" }
+        public var when: Date { Date(timeIntervalSince1970: Double(time) / 1000) }
+    }
+    public var id: String
+    public var title: String
+    public var group: Bool
+    public var messages: [Msg]
+    public var unread: Bool
+    public var lastKey: String?
+    public var date: Int64 { messages.last?.time ?? 0 }
+    public var when: Date { Date(timeIntervalSince1970: Double(date) / 1000) }
+    public var snippet: String { messages.last.map { ($0.outgoing ? "You: " : "") + $0.text } ?? "" }
+}
+
+/// One row in the Messages list: an SMS thread or an RCS chat.
+public enum Conversation: Identifiable, Hashable {
+    case sms(SmsThread)
+    case chat(RcsChat)
+    public var id: String { switch self { case .sms(let t): return "s:" + t.id; case .chat(let c): return "c:" + c.id } }
+    public var date: Int64 { switch self { case .sms(let t): return t.date; case .chat(let c): return c.date } }
+}
+
 public struct PhoneNotification: Codable, Identifiable, Hashable, Sendable {
     public var key: String
     public var pkg: String
@@ -37,6 +79,7 @@ public struct PhoneNotification: Codable, Identifiable, Hashable, Sendable {
     public var actions: [NotifAction]?
     public var silent: Bool?
     public var call: Bool?
+    public var chat: NotifChat?
 
     public var id: String { key }
     public var date: Date { Date(timeIntervalSince1970: Double(time) / 1000) }

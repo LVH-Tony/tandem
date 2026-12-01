@@ -42,6 +42,27 @@ object Notifications {
         return !(title.isNullOrBlank() && text.isNullOrBlank())
     }
 
+    /** Messaging apps whose notifications carry RCS/chat conversations Android does not otherwise expose. */
+    val CHAT_APPS = setOf("com.google.android.apps.messaging", "com.samsung.android.messaging")
+
+    /** The conversation inside a MessagingStyle notification: id, title, group flag and recent messages. */
+    private fun chat(sbn: StatusBarNotification): Map<String, Any?>? {
+        if (sbn.packageName !in CHAT_APPS) return null
+        val n = sbn.notification
+        val e = n.extras
+        val msgs = e.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java) ?: return null
+        val list = msgs.mapNotNull { it as? Bundle }.mapNotNull { b ->
+            val text = b.getCharSequence("text")?.toString() ?: return@mapNotNull null
+            val person = b.getParcelable("sender_person", android.app.Person::class.java)
+            val sender = person?.name?.toString() ?: b.getCharSequence("sender")?.toString()
+            mapOf("sender" to sender, "text" to text, "time" to b.getLong("time"))
+        }
+        if (list.isEmpty()) return null
+        val title = (e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: e.getCharSequence(Notification.EXTRA_TITLE))?.toString() ?: ""
+        val id = n.shortcutId ?: sbn.tag ?: title
+        return mapOf("id" to "${sbn.packageName}:$id", "title" to title, "group" to e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION), "messages" to list)
+    }
+
     fun toMessage(ctx: Context, sbn: StatusBarNotification): org.json.JSONObject {
         val n = sbn.notification
         val e = n.extras
@@ -67,6 +88,7 @@ object Notifications {
             "title" to (title?.toString() ?: ""), "text" to text, "time" to sbn.postTime,
             "actions" to actions, "silent" to (n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && sbn.isOngoing),
             "call" to (n.category == Notification.CATEGORY_CALL),
+            "chat" to chat(sbn),
         )
     }
 

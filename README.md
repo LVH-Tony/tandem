@@ -34,7 +34,7 @@ That's it. The phone reconnects by itself after reboots, network changes and app
 
 | Phone Link feature | Tandem |
 |---|---|
-| Messages | SMS/MMS conversations with contact names and photos, picture messages, send texts from the Mac keyboard |
+| Messages | SMS/MMS conversations with contact names and photos, picture messages, send texts from the Mac keyboard. RCS chats (Google Messages / Samsung Messages) appear too, rebuilt from their notifications, and replies go back as RCS |
 | Calls | Incoming-call banner with Answer/Decline, hang up, dial from the Mac or from any contact, call history |
 | Notifications | Live mirror as native Mac banners and a feed. Reply inline, run actions, dismiss on the phone, mute apps |
 | Photos | Recent photos and videos with live thumbnails. New shots appear within seconds. Open, save, drag to Finder, delete (you confirm on the phone). Optional auto-import to `~/Pictures/Tandem` |
@@ -47,7 +47,7 @@ That's it. The phone reconnects by itself after reboots, network changes and app
 ## What it cannot do
 
 - **Call audio stays on the phone** or its earbuds. Android does not let apps capture or route call audio, and macOS cannot act as a hands-free headset.
-- **New conversations go out as SMS.** RCS has no public API: RCS chats show up as notifications and you reply from there.
+- **RCS shows only what arrives while Tandem runs.** Android has no RCS API, so chats are rebuilt from notifications: no older history, and you can reply only while their latest message is still in the phone's notifications. New conversations started from the Mac go out as SMS.
 - **No MMS sending**, so no picture messages from the Mac. Group texts go out as separate SMS.
 - **No screen mirroring or app streaming**, by choice.
 - **Phone → Mac clipboard needs a tap.** Android 10+ blocks background clipboard reads.
