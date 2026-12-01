@@ -44,7 +44,16 @@
     <string name="f_background_sub">Keep running when the screen is off</string>
     <string name="clip_sent">Clipboard sent to your Mac</string>
     <string name="clip_failed">Nothing sent. Is the Mac connected?</string>
-    <string name="share_sent">Sending to your Mac</string>
+    <string name="share_sent">Sending to your Mac…</string>
+    <string name="sending_to_mac">Sending to your Mac…</string>
+    <string name="sent_to_mac">Saved in Downloads on your Mac</string>
+    <string name="send_failed">Could not send %1$s</string>
+    <string name="setup_title">Finish setup</string>
+    <string name="setup_sub">Allow what you want on your Mac. You can change any of these later.</string>
+    <string name="setup_next">Allow next</string>
+    <string name="setup_skip">Skip for now</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_progress">%1$d of %2$d on</string>
     <string name="share_offline">Your Mac is not connected</string>
     <string name="received_from_mac">Received from your Mac · Downloads/Tandem</string>
     <string name="delete_confirm_title">Delete a photo?</string>

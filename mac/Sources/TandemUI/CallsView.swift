@@ -92,7 +92,8 @@ struct Dialer: View {
                 .font(.system(size: 24, weight: .medium, design: .rounded))
                 .multilineTextAlignment(.center)
                 .onSubmit { call() }
-            Text(matchName ?? " ").font(.caption).foregroundStyle(.secondary)
+            Text(matchName ?? (number.isEmpty || callable ? " " : "No contact matches. Enter a number."))
+                .font(.caption).foregroundStyle(number.isEmpty || callable ? Color.secondary : Brand.rose)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 16), count: 3), spacing: 12) {
                 ForEach(keys, id: \.0) { k in
                     Button { number += k.0 } label: {
@@ -112,7 +113,7 @@ struct Dialer: View {
                     Image(systemName: "phone.fill").frame(width: 58, height: 58)
                 }
                 .buttonStyle(RoundAction(color: Brand.mint))
-                .disabled(!store.connected || resolved.isEmpty)
+                .disabled(!store.connected || !callable)
                 .keyboardShortcut(.return, modifiers: [])
                 Button { if !number.isEmpty { number.removeLast() } } label: { Image(systemName: "delete.left").font(.title3) }
                     .buttonStyle(.borderless).frame(width: 40, height: 40).opacity(number.isEmpty ? 0 : 1)
@@ -135,5 +136,6 @@ struct Dialer: View {
         return store.contactName(number)
     }
     private var resolved: String { contactMatch?.1 ?? number }
-    private func call() { store.dial(resolved) }
+    private var callable: Bool { resolved.filter(\.isNumber).count >= 3 && (contactMatch != nil || !number.contains(where: \.isLetter)) }
+    private func call() { if callable { store.dial(resolved) } }
 }

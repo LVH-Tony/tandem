@@ -101,6 +101,7 @@ struct ThreadRow: View {
 
 struct ThreadView: View {
     @Environment(PhoneStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let thread: SmsThread
     @State private var draft = ""
     @State private var loading = true
@@ -139,13 +140,13 @@ struct ThreadView: View {
                             Bubble(message: m, showTail: i == list.count - 1 || list[i + 1].outgoing != m.outgoing,
                                    sender: thread.addresses.count > 1 && !m.outgoing ? (store.contactName(m.address) ?? Phone.pretty(m.address)) : nil)
                                 .id(m.id)
-                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: m.outgoing ? .bottomTrailing : .bottomLeading)), removal: .opacity))
+                                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: m.outgoing ? .bottomTrailing : .bottomLeading)), removal: .opacity))
                         }
                         if loading && list.isEmpty { ProgressView().padding(40) }
                         Color.clear.frame(height: 6).id("bottom")
                     }
                     .padding(.horizontal, 18).padding(.vertical, 8)
-                    .animation(.spring(duration: 0.32, bounce: 0.18), value: list.map(\.id))
+                    .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.18), value: list.map(\.id))
                 }
                 .onChange(of: list.count) { _, _ in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) } }
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
@@ -338,7 +339,11 @@ struct NewMessageView: View {
             } else {
                 EmptyState(symbol: "square.and.pencil", title: "New message", detail: "Type a name from your phone's contacts, or a number.")
             }
-            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected && (!picked.isEmpty || !to.isEmpty), recipients: max(picked.count, 1)) {
+            if !to.trimmingCharacters(in: .whitespaces).isEmpty && !typedIsNumber && matches.isEmpty {
+                Text("Choose a contact or enter a phone number.").font(.caption).foregroundStyle(Brand.rose)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22)
+            }
+            Composer(draft: $draft, placeholder: "Text message", enabled: store.connected && (!picked.isEmpty || typedIsNumber), recipients: max(picked.count + (typedIsNumber ? 1 : 0), 1)) {
                 addTyped()
                 let numbers = picked.map(\.number)
                 let text = draft
@@ -357,6 +362,11 @@ struct NewMessageView: View {
             if out.count > 30 { break }
         }
         return out
+    }
+
+    private var typedIsNumber: Bool {
+        let t = to.trimmingCharacters(in: .whitespaces)
+        return t.filter(\.isNumber).count >= 3 && t.allSatisfy { "+0123456789 ()-.".contains($0) }
     }
 
     private func addTyped() {

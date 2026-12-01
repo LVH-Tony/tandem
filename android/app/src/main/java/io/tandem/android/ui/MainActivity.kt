@@ -144,8 +144,17 @@ private fun Root(pairLink: androidx.compose.runtime.MutableState<String?>) {
     LaunchedEffect(pairLink.value) { if (pairLink.value != null) paired = true }
     val status by Hub.status.collectAsState()
     LaunchedEffect(status.state) { paired = Pairing.load(ctx) != null }
+    val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    var setupDone by remember { mutableStateOf(prefs.getBoolean("setupDone", false)) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
+    val allGranted = remember(resumeTick, paired) { FEATURES.all { granted(ctx, it) } }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (!paired) PairScreen(onPaired = { paired = true }) else HomeScreen(status, onUnpaired = { paired = false })
+        when {
+            !paired -> PairScreen(onPaired = { paired = true })
+            !setupDone && !allGranted -> SetupScreen(resumeTick) { prefs.edit().putBoolean("setupDone", true).apply(); setupDone = true }
+            else -> HomeScreen(status, onUnpaired = { paired = false; prefs.edit().putBoolean("setupDone", false).apply(); setupDone = false })
+        }
     }
 }
 
@@ -236,11 +245,20 @@ private fun Step(n: Int, text: String) {
     }
 }
 
-/** A phone and a laptop joined by a live dashed line. */
+/** True when the user turned animations off (Settings › Accessibility › Remove animations). */
+@Composable
+fun reducedMotion(): Boolean {
+    val ctx = LocalContext.current
+    return remember { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
+/** A phone and a laptop joined by a live dashed line (static when animations are off). */
 @Composable
 fun LinkArt(state: LinkState, modifier: Modifier = Modifier) {
+    val still = reducedMotion()
     val t = rememberInfiniteTransition(label = "link")
-    val phase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    val moving by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    val phase = if (still) 0f else moving
     val primary = MaterialTheme.colorScheme.primary
     val mint = MaterialTheme.colorScheme.secondary
     val ink = MaterialTheme.colorScheme.onSurface
@@ -346,7 +364,8 @@ private fun HomeScreen(status: LinkStatus, onUnpaired: () -> Unit) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val wide = maxWidth > 640.dp
+        val short = maxHeight < 560.dp
+        val wide = maxWidth > 640.dp && !short
         val features: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel(ctx.getString(R.string.features))
@@ -355,7 +374,7 @@ private fun HomeScreen(status: LinkStatus, onUnpaired: () -> Unit) {
         }
         val left: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Hero(status)
+                Hero(status, compact = short)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ActionButton(Icons.Outlined.ContentPaste, ctx.getString(R.string.send_clipboard), Modifier.weight(1f)) {
                         ctx.startActivity(Intent(ctx, ClipboardActivity::class.java))
@@ -410,6 +429,44 @@ private fun HomeScreen(status: LinkStatus, onUnpaired: () -> Unit) {
 @Composable
 private fun key(k: Any, content: @Composable () -> Unit) = androidx.compose.runtime.key(k) { content() }
 
+/** First run after pairing: one focused checklist that walks through every permission, then the dashboard. */
+@Composable
+private fun SetupScreen(tick: Int, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val states = remember(tick) { FEATURES.map { it to granted(ctx, it) } }
+    val doneCount = states.count { it.second }
+    var pendingSpecial by remember { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pendingSpecial?.let { openSpecial(ctx, it) }
+        pendingSpecial = null
+    }
+    fun allow(f: Feature) {
+        val missing = f.perms.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
+        val special = f.key.takeIf { it in setOf("notifications", "files", "background") }
+        if (missing.isNotEmpty()) { pendingSpecial = special; launcher.launch(missing.toTypedArray()) } else if (special != null) openSpecial(ctx, special)
+    }
+    val next = states.firstOrNull { !it.second }?.first
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(ctx.getString(R.string.setup_title), style = MaterialTheme.typography.displaySmall)
+        Text(ctx.getString(R.string.setup_sub), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { doneCount / FEATURES.size.toFloat() }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+            color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+        Text(ctx.getString(R.string.setup_progress, doneCount, FEATURES.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        states.forEach { (f, ok) -> FeatureRow(f, ok) { allow(f) } }
+        Spacer(Modifier.height(4.dp))
+        Button(
+            onClick = { if (next != null) allow(next) else onDone() },
+            modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+        ) { Text(if (next != null) "${ctx.getString(R.string.setup_next)}: ${ctx.getString(next.title)}" else ctx.getString(R.string.setup_done)) }
+        TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(ctx.getString(R.string.setup_skip)) }
+    }
+}
+
 @Composable
 private fun TopBar() {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -427,7 +484,7 @@ private fun SectionLabel(s: String) {
 }
 
 @Composable
-private fun Hero(status: LinkStatus) {
+private fun Hero(status: LinkStatus, compact: Boolean = false) {
     val ctx = LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var lastState by remember { mutableStateOf(status.state) }
@@ -448,8 +505,10 @@ private fun Hero(status: LinkStatus) {
     }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp)) {
-            LinkArt(status.state, Modifier.fillMaxWidth().height(160.dp))
-            Spacer(Modifier.height(20.dp))
+            if (!compact) {
+                LinkArt(status.state, Modifier.fillMaxWidth().height(160.dp))
+                Spacer(Modifier.height(20.dp))
+            }
             if (chip.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(chipColor))

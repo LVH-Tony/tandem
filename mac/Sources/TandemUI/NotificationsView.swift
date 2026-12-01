@@ -3,6 +3,7 @@ import TandemKit
 
 struct NotificationsView: View {
     @Environment(PhoneStore.self) private var store
+    @State private var confirmClear = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,8 +14,10 @@ struct NotificationsView: View {
                 }
                 Spacer()
                 if !store.visibleNotifications.isEmpty {
-                    Button("Clear all") { store.clearNotifications() }.buttonStyle(.bordered).controlSize(.small)
-                        .help("Dismiss these on your phone too")
+                    Button("Dismiss all on phone") { confirmClear = true }.buttonStyle(.bordered).controlSize(.small)
+                        .confirmationDialog("Dismiss \(store.visibleNotifications.count) notifications on \(store.phoneName)?", isPresented: $confirmClear) {
+                            Button("Dismiss all", role: .destructive) { store.clearNotifications() }
+                        } message: { Text("They disappear from the phone too.") }
                 }
             }
             .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 12)
@@ -97,7 +100,9 @@ struct NotificationCard: View {
     @State private var replying = false
     @State private var reply = ""
     @State private var hover = false
+    @State private var expanded = false
     @FocusState private var focus: Bool
+    private var long: Bool { n.text.count > 320 || n.text.filter { $0 == "\n" }.count > 5 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -110,7 +115,10 @@ struct NotificationCard: View {
                         Text(Fmt.short(n.date)).font(.caption).foregroundStyle(.secondary)
                     }
                     if !n.text.isEmpty {
-                        Text(n.text).font(.system(size: 13)).foregroundStyle(.primary.opacity(0.85)).lineLimit(6).textSelection(.enabled)
+                        Text(n.text).font(.system(size: 13)).foregroundStyle(.primary.opacity(0.85)).lineLimit(expanded ? nil : 6).textSelection(.enabled)
+                        if long {
+                            Button(expanded ? "Show less" : "Show more") { expanded.toggle() }.buttonStyle(.link).font(.caption.weight(.semibold))
+                        }
                     }
                 }
             }
@@ -140,14 +148,16 @@ struct NotificationCard: View {
         .padding(14)
         .card(14)
         .overlay(alignment: .topTrailing) {
-            if hover {
-                Button { store.dismiss(n) } label: {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 20, height: 20)
-                        .background(.regularMaterial, in: Circle()).overlay(Circle().strokeBorder(Brand.hairline))
-                }
-                .buttonStyle(.plain).offset(x: 7, y: -7).help("Dismiss on your phone")
+            // Always in the hierarchy (keyboard + VoiceOver); only its look changes on hover.
+            Button { store.dismiss(n) } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 20, height: 20)
+                    .background(.regularMaterial, in: Circle()).overlay(Circle().strokeBorder(Brand.hairline))
             }
+            .buttonStyle(.plain).offset(x: 7, y: -7).help("Dismiss on your phone")
+            .opacity(hover ? 1 : 0.001)
+            .accessibilityLabel("Dismiss on phone")
         }
+        .accessibilityAction(named: "Dismiss on phone") { store.dismiss(n) }
         .onHover { hover = $0 }
     }
 

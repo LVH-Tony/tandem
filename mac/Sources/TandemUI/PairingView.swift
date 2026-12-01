@@ -9,6 +9,8 @@ struct PairingView: View {
     var asSheet = false
     @State private var link: String?
     @State private var copied = false
+    @State private var showApk = false
+    @State private var apk: ApkServer? = ApkServer()
 
     var body: some View {
         HStack(spacing: 44) {
@@ -18,11 +20,20 @@ struct PairingView: View {
                 Text("Texts, calls, notifications and photos from your Android phone, right here. Everything is end-to-end encrypted between the two devices.")
                     .font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 12) {
-                    StepRow(n: 1, text: "Install Tandem on your phone and open it.")
-                    StepRow(n: 2, text: "Tap **Scan the code**.")
-                    StepRow(n: 3, text: "Point the camera at this code.")
+                    HStack(spacing: 10) {
+                        StepRow(n: 1, text: "Install Tandem on your phone.")
+                        if apk != nil {
+                            Button(showApk ? "Show pairing code" : "Get the Android app") { toggleApk() }
+                                .buttonStyle(.link).font(.callout.weight(.semibold))
+                        }
+                    }
+                    StepRow(n: 2, text: "Open it and tap **Scan the code**.")
+                    StepRow(n: 3, text: "Point the camera at the pairing code.")
                 }
                 .padding(.top, 4)
+                if apk == nil {
+                    Text("Install the phone app from the project with `make install-android`.").font(.caption).foregroundStyle(.secondary)
+                }
                 HStack(spacing: 10) {
                     Button {
                         if let link { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(link, forType: .string); copied = true }
@@ -37,17 +48,27 @@ struct PairingView: View {
             VStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.white)
-                        .shadow(color: Brand.indigo.opacity(0.18), radius: 30, y: 12)
-                    if let link, let img = QR.image(link) {
+                        .shadow(color: (showApk ? Brand.mint : Brand.indigo).opacity(0.18), radius: 30, y: 12)
+                    if showApk, let u = apk?.urls.first, let img = QR.image(u) {
+                        Image(nsImage: img).interpolation(.none).resizable().scaledToFit().padding(22)
+                    } else if let link, let img = QR.image(link) {
                         Image(nsImage: img).interpolation(.none).resizable().scaledToFit().padding(22)
                     } else {
                         ProgressView()
                     }
                 }
                 .frame(width: 270, height: 270)
-                HStack(spacing: 6) {
-                    Circle().fill(store.connected ? Brand.mint : Brand.amber).frame(width: 8, height: 8)
-                    Text(store.connected ? "Connected to \(store.phoneName)" : "Waiting for your phone…").font(.callout).foregroundStyle(.secondary)
+                if showApk {
+                    VStack(spacing: 6) {
+                        Text("Scan with the phone's camera to download Tandem").font(.callout.weight(.medium))
+                        Text("Same Wi-Fi as this Mac. After installing, open **Settings › Apps › Tandem › ⋮ › Allow restricted settings** so Android lets it read notifications and texts.")
+                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 300)
+                    }
+                } else {
+                    HStack(spacing: 6) {
+                        Circle().fill(store.connected ? Brand.mint : Brand.amber).frame(width: 8, height: 8)
+                        Text(store.connected ? "Connected to \(store.phoneName)" : "Waiting for your phone…").font(.callout).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -58,6 +79,14 @@ struct PairingView: View {
             link = store.link.pairing != nil ? store.link.pairingLink() : store.newPairing()
         }
         .onChange(of: store.connected) { _, c in if c && asSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dismiss() } } }
+        .onDisappear { apk?.stop() }
+    }
+}
+
+extension PairingView {
+    private func toggleApk() {
+        showApk.toggle()
+        if showApk { apk?.start() } else { apk?.stop() }
     }
 }
 

@@ -13,6 +13,10 @@ import TandemKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
 var args = Array(CommandLine.arguments.dropFirst())
+if args.first == "apk", args.count > 1 {
+    // tandem-cli apk <file>: serve it the way the pairing screen does (test hook)
+    MainActivator.serveApk(URL(fileURLWithPath: args[1]))
+}
 guard args.first == "serve" else {
     print("usage: tandem-cli serve [--store FILE] [--port N] [--no-lan] [--no-relay] [--relay URL] [--new] [--host H]")
     exit(2)
@@ -99,3 +103,14 @@ import CryptoKit
 func sha(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
 
 dispatchMain()
+
+enum MainActivator {
+    static func serveApk(_ u: URL) -> Never {
+        MainActor.assumeIsolated {
+            guard let s = ApkServer(file: u) else { print("no such file"); exit(1) }
+            s.start()
+            print(s.urls.first ?? "no address")
+        }
+        dispatchMain()
+    }
+}

@@ -58,9 +58,20 @@ object Files {
         }
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
         val input = ctx.contentResolver.openInputStream(uri) ?: return
+        val id = ("send" + name).hashCode()
+        val nm = NotificationManagerCompat.from(ctx)
+        fun post(title: String, text: String, ongoing: Boolean) = runCatching {
+            nm.notify(id, NotificationCompat.Builder(ctx, Hub.CH_EVENTS).setSmallIcon(R.drawable.ic_stat_tandem)
+                .setContentTitle(title).setContentText(text).setOngoing(ongoing).setOnlyAlertOnce(true)
+                .apply { if (ongoing) setProgress(0, 0, true) }.build())
+        }
+        post(name, ctx.getString(R.string.sending_to_mac), true)
         Hub.scope.launch {
             val ok = Hub.transfers.send(name, size, mime, "file", null, input)
-            Hub.log("file", if (ok) "Sent $name to the Mac" else "Could not send $name: ${Hub.transfers.lastError ?: "not connected"}")
+            val why = Hub.transfers.lastError ?: "not connected"
+            Hub.log("file", if (ok) "Sent $name to the Mac" else "Could not send $name: $why")
+            // Only now, after the Mac verified and stored it, say it was sent.
+            if (ok) post(name, ctx.getString(R.string.sent_to_mac), false) else post(ctx.getString(R.string.send_failed, name), why, false)
         }
     }
 

@@ -21,6 +21,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Tandem"
 cp "$ROOT/assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# Bundle the phone app so the pairing screen can offer it over Wi-Fi.
+[ -f "$ROOT/dist/Tandem.apk" ] && cp "$ROOT/dist/Tandem.apk" "$APP/Contents/Resources/Tandem.apk" || echo "note: dist/Tandem.apk missing, run make android first to bundle it"
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

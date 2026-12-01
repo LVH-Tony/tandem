@@ -4,7 +4,7 @@ ADB ?= $(HOME)/Library/Android/sdk/platform-tools/adb
 
 .PHONY: mac mac-debug android install-android relay test e2e e2e-relay snap
 
-mac:            ## Build Tandem.app into dist/ and copy it to ~/Applications
+mac: android    ## Build Tandem.app (with the phone app inside) into dist/ and copy it to ~/Applications
 	SDKROOT=$(SDK) ./scripts/build-mac.sh
 
 mac-debug:
