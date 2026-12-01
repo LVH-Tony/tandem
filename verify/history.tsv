@@ -9,3 +9,53 @@ ts	id	event	commit	hash	note	result
 2026-12-01T16:06:12Z	replay	run	593865f	d950f0a80a9eeb25	exit 0, 2.7 s	holds
 2026-12-01T16:06:14Z	wrongsecret	run	593865f	fd50c7c82e5b9860	exit 0, 2.8 s	holds
 2026-12-01T16:06:17Z	vectors	run	593865f	de06d57fa2cecadb	exit 0, 3.8 s	holds
+2026-12-01T16:07:11Z	roundtrip	run	a4aaf04	d950f0a80a9eeb25	exit 0, 3.4 s	holds
+2026-12-01T16:07:15Z	tamper	run	a4aaf04	d950f0a80a9eeb25	exit 0, 4.7 s	holds
+2026-12-01T16:07:19Z	replay	run	a4aaf04	d950f0a80a9eeb25	exit 0, 3.8 s	holds
+2026-12-01T16:07:23Z	wrongsecret	run	a4aaf04	fd50c7c82e5b9860	exit 0, 4.5 s	holds
+2026-12-01T16:07:28Z	vectors	run	a4aaf04	de06d57fa2cecadb	exit 0, 3.8 s	holds
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-callsview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-design-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-filesview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-macnotifier-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-menubarview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-messagesview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-models-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-notificationsview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-pairingview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-phonestore-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-photosview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-preview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-rootview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandemui-settingsview-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-sources-tandem-tandemapp-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-android-app-src-main-java-io-tandem-android-ui-mainactivity-kt	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-android-app-src-main-java-io-tandem-android-ui-smallactivities-kt	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-android-app-src-main-java-io-tandem-android-ui-theme-kt	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:31Z	waived-mac-package-swift	waive	a4aaf04		SwiftUI/Compose layout, copy and glue; checked by renders and judges, no logic to state	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandem-cli-main-swift	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandem-selftest-main-swift	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandem-snap-main-swift	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-protocol-gen-vectors-py	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-scripts-e2e-py	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-scripts-shots-py	waive	a4aaf04		test and tooling code; it is the checker, not the checked	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandemkit-transfers-swift	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandemkit-transport-swift	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandemkit-json-swift	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-mac-sources-tandemkit-pairing-swift	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-relay-src-index-js	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-calls-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-clipboard-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-contacts-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-files-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-notifications-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-photos-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-sms-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-feature-status-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-core-crypto-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-core-frame-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-core-link-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-core-pairing-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-core-transfers-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-hub-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
+2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-linkservice-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
