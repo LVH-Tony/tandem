@@ -49,15 +49,25 @@ object Files {
     /** Sends a content Uri (from the share sheet or picker) to the Mac's Downloads. */
     fun sendUri(ctx: Context, uri: Uri) {
         var name = "file"
-        var size = 0L
+        var size = -1L
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
             if (it.moveToFirst()) {
                 name = it.getString(0) ?: name
-                size = it.getLong(1)
+                if (!it.isNull(1)) size = it.getLong(1)
             }
         }
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
-        val input = ctx.contentResolver.openInputStream(uri) ?: return
+        var spool: java.io.File? = null
+        val input = if (size > 0) {
+            ctx.contentResolver.openInputStream(uri) ?: return
+        } else {
+            // Providers may omit the size: copy it out first so the Mac gets the true length.
+            val f = java.io.File.createTempFile("share", ".bin", ctx.cacheDir)
+            ctx.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: return
+            spool = f
+            size = f.length()
+            f.inputStream()
+        }
         val id = ("send" + name).hashCode()
         val nm = NotificationManagerCompat.from(ctx)
         fun post(title: String, text: String, ongoing: Boolean) = runCatching {
@@ -67,7 +77,7 @@ object Files {
         }
         post(name, ctx.getString(R.string.sending_to_mac), true)
         Hub.scope.launch {
-            val ok = Hub.transfers.send(name, size, mime, "file", null, input)
+            val ok = try { Hub.transfers.send(name, size, mime, "file", null, input) } finally { spool?.delete() }
             val why = Hub.transfers.lastError ?: "not connected"
             Hub.log("file", if (ok) "Sent $name to the Mac" else "Could not send $name: $why")
             // Only now, after the Mac verified and stored it, say it was sent.

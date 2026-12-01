@@ -84,7 +84,10 @@ public final class PhoneStore {
         }
         link.onFrame = { [weak self] f in self?.handle(f) }
         link.transfers.onChange = { [weak self] info in self?.updateTransfer(info) }
-        link.transfers.onIncomingFile = { [weak self] info in self?.receivedFile(info) }
+        link.transfers.onIncomingFile = { [weak self] info in
+            guard let self else { throw TandemError.remote("closing") }
+            return try self.receivedFile(info)
+        }
         link.start()
         state = link.state
         clipTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
@@ -499,14 +502,19 @@ public final class PhoneStore {
         }
     }
 
-    private func receivedFile(_ info: TransferInfo) {
-        guard let src = info.url else { return }
+    private func receivedFile(_ info: TransferInfo) throws -> URL {
+        guard let src = info.url else { throw TandemError.remote("no file") }
         let dest = Self.uniqueURL(in: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0], name: info.name)
         do {
             try FileManager.default.moveItem(at: src, to: dest)
-            notifier?.postFile(name: info.name, url: dest, from: phoneName)
-            toast("arrow.down.circle", "\(info.name) saved to Downloads")
-        } catch { toast("exclamationmark.triangle", "Could not save \(info.name)") }
+        } catch {
+            toast("exclamationmark.triangle", "Could not save \(info.name)")
+            throw error
+        }
+        Transfers.discard(src)
+        notifier?.postFile(name: info.name, url: dest, from: phoneName)
+        toast("arrow.down.circle", "\(info.name) saved to Downloads")
+        return dest
     }
 
     public static func uniqueURL(in dir: URL, name: String) -> URL {

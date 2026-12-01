@@ -104,7 +104,12 @@ import io.tandem.android.feature.Files
 import java.text.DateFormat
 import java.util.Date
 
-class MainActivity : ComponentActivity() {
+object PairRequests {
+    /** A parsed pairing waiting for the user's explicit confirmation. Never applied automatically. */
+    val pending = mutableStateOf<Pairing?>(null)
+}
+
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val pairLink = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,7 +119,12 @@ class MainActivity : ComponentActivity() {
         // A recreated activity (fold, rotation, dark mode) gets its old intent back: never re-pair from it.
         if (savedInstanceState == null) handleIntent(intent)
         if (Pairing.load(this) != null) LinkService.start(this)
-        setContent { TandemTheme { Root(pairLink) } }
+        setContent {
+            TandemTheme {
+                Root(pairLink)
+                ConfirmPairing(this) { p -> pairLink.value = p.macName }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -128,8 +138,8 @@ class MainActivity : ComponentActivity() {
             setIntent(Intent(this, MainActivity::class.java))
             val p = Pairing.parse(data)
             if (p != null) {
-                Hub.pair(p)
-                pairLink.value = p.macName
+                // An external link must never pair silently: any app or web page can fire this intent.
+                PairRequests.pending.value = p
             } else {
                 Toast.makeText(this, R.string.pair_bad_link, Toast.LENGTH_LONG).show()
             }
@@ -141,7 +151,7 @@ class MainActivity : ComponentActivity() {
 private fun Root(pairLink: androidx.compose.runtime.MutableState<String?>) {
     val ctx = LocalContext.current
     var paired by remember { mutableStateOf(Pairing.load(ctx) != null) }
-    LaunchedEffect(pairLink.value) { if (pairLink.value != null) paired = true }
+    LaunchedEffect(pairLink.value) { if (pairLink.value != null) paired = Pairing.load(ctx) != null }
     val status by Hub.status.collectAsState()
     LaunchedEffect(status.state) { paired = Pairing.load(ctx) != null }
     val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
@@ -160,6 +170,53 @@ private fun Root(pairLink: androidx.compose.runtime.MutableState<String?>) {
 
 // ---------- Pairing ----------
 
+/**
+ * Shows the Mac name, relay host and whether this replaces the current Mac. Replacing an existing pairing
+ * also asks for the phone's lock (biometric or PIN) when one is set.
+ */
+@Composable
+fun ConfirmPairing(activity: androidx.fragment.app.FragmentActivity, onPaired: (Pairing) -> Unit) {
+    val ctx = LocalContext.current
+    val p = PairRequests.pending.value ?: return
+    val current = remember(p) { Pairing.load(ctx) }
+    val replacing = current != null && !current.secret.contentEquals(p.secret)
+    val relayHost = remember(p) { runCatching { Uri.parse(p.relay).host }.getOrNull() ?: "none" }
+    fun commit() {
+        PairRequests.pending.value = null
+        Hub.pair(p)
+        onPaired(p)
+    }
+    AlertDialog(
+        onDismissRequest = { PairRequests.pending.value = null },
+        title = { Text(ctx.getString(R.string.pair_confirm_title, p.macName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(ctx.getString(R.string.pair_confirm_body))
+                Text(ctx.getString(R.string.pair_confirm_relay, relayHost), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (replacing) Text(ctx.getString(R.string.pair_confirm_replace, current!!.macName), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+                if (replacing && km.isDeviceSecure) {
+                    val prompt = androidx.biometric.BiometricPrompt(activity, ContextCompat.getMainExecutor(ctx),
+                        object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) = commit()
+                        })
+                    prompt.authenticate(
+                        androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(ctx.getString(R.string.pair_confirm_auth, p.macName))
+                            .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                            .build(),
+                    )
+                } else commit()
+            }) { Text(ctx.getString(R.string.pair_confirm_yes)) }
+        },
+        dismissButton = { TextButton(onClick = { PairRequests.pending.value = null }) { Text(ctx.getString(android.R.string.cancel)) } },
+    )
+}
+
 @Composable
 private fun PairScreen(onPaired: () -> Unit) {
     val ctx = LocalContext.current
@@ -167,8 +224,7 @@ private fun PairScreen(onPaired: () -> Unit) {
     val scan = rememberLauncherForActivityResult(ScanContract()) { r ->
         val p = r.contents?.let { Pairing.parse(it) }
         if (p != null) {
-            Hub.pair(p)
-            onPaired()
+            PairRequests.pending.value = p
         } else if (r.contents != null) {
             Toast.makeText(ctx, R.string.pair_bad_link, Toast.LENGTH_LONG).show()
         }
@@ -222,9 +278,8 @@ private fun PairScreen(onPaired: () -> Unit) {
                 TextButton(onClick = {
                     val p = Pairing.parse(text)
                     if (p != null) {
-                        Hub.pair(p)
+                        PairRequests.pending.value = p
                         showPaste = false
-                        onPaired()
                     } else Toast.makeText(ctx, R.string.pair_bad_link, Toast.LENGTH_LONG).show()
                 }) { Text(ctx.getString(R.string.pair_connect)) }
             },

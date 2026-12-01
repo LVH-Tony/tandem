@@ -52,6 +52,8 @@ MainActor.assumeIsolated {
     link.onFrame = { f in emit(["ev": "frame", "f": frameJSON(f)]) }
     link.transfers.onIncomingFile = { info in
         emit(["ev": "file", "name": .string(info.name), "path": .str(info.url?.path), "sha256": .str(info.url.flatMap(Mime.sha256(of:)))])
+        if ProcessInfo.processInfo.environment["TANDEM_FAIL_SAVE"] != nil { throw TandemError.remote("disk full (test)") }
+        return info.url!
     }
     link.start()
     emit(["ev": "link", "link": .str(link.pairingLink(extraHosts: hosts)), "room": .str(link.pairing?.roomId)])

@@ -152,7 +152,14 @@ def run(name, fn, *a):
         print(f"FAIL {name}: {e}", flush=True)
 
 
+def wake():
+    sh("svc power stayon true")
+    sh("input keyevent KEYCODE_WAKEUP")
+    sh("wm dismiss-keyguard")
+
+
 def setup_phone():
+    wake()
     if adb("shell", "whoami") == "root":  # root cannot post test notifications
         adb("unroot")
         time.sleep(3)
@@ -166,8 +173,28 @@ def setup_phone():
     sh(f"dumpsys deviceidle whitelist +{PKG}")
 
 
-def pair_phone(link):
+def tap_text(label, timeout=12):
+    """Taps the first on-screen element whose text is exactly `label` (as the user would)."""
+    import re as _re
+    end = time.time() + timeout
+    wake()
+    while time.time() < end:
+        sh("uiautomator dump /sdcard/tandem-ui.xml")
+        xml = adb("exec-out", "cat", "/sdcard/tandem-ui.xml")
+        m = _re.search(r'text="' + _re.escape(label) + r'"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            return True
+        time.sleep(0.7)
+    return False
+
+
+def pair_phone(link, confirm=True):
+    """Opens a pairing link. Tandem asks before pairing, so press Pair like the owner would."""
     sh(f"am start -W -a android.intent.action.VIEW -d '{link}' {PKG}")
+    if confirm:
+        assert tap_text("Pair"), "pairing confirmation never appeared"
 
 
 # ---------------- steps ----------------
@@ -472,6 +499,45 @@ def t_interrupted(mac, tmp):
     raise AssertionError("download still waiting 20 s after the phone app died")
 
 
+def t_link_needs_confirm(mac, store_dir, port):
+    """An external tandem://pair link must not change the pairing until the owner presses Pair."""
+    other = Mac(str(Path(store_dir) / "other.json"), port, relay=False)
+    try:
+        pair_phone(other.link, confirm=False)
+        time.sleep(6)
+        assert not other.state().startswith("connected"), "an unconfirmed link paired the phone"
+        sh("input keyevent KEYCODE_BACK")  # dismiss the dialog
+        time.sleep(1)
+        assert mac.state().startswith("connected"), "the trusted Mac lost the phone"
+        return "dialog shown, nothing changed until confirmed"
+    finally:
+        other.quit()
+
+
+def t_share_file(mac, tmp):
+    """Share a photo from another app to the Mac: it must arrive byte-identical."""
+    row = sh("content query --uri content://media/external/images/media --projection _id:_display_name --sort '_id DESC'").splitlines()[0]
+    pid = row.split("_id=")[1].split(",")[0]
+    name = row.split("_display_name=")[1].strip()
+    local = Path(tmp) / ("orig_" + name)
+    adb("pull", f"/sdcard/DCIM/Camera/{name}", str(local))
+    want = hashlib.sha256(local.read_bytes()).hexdigest()
+    m = mac.mark()
+    sh(f"am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM content://media/external/images/media/{pid} --grant-read-uri-permission -n {PKG}/.ui.ShareActivity")
+    ev = None
+    end = time.time() + 30
+    while time.time() < end and ev is None:
+        try:
+            e = mac.events.get(timeout=1)
+            if e.get("ev") == "file":
+                ev = e
+        except queue.Empty:
+            pass
+    assert ev, "shared file never reached the Mac"
+    assert ev.get("sha256") == want, "shared file differs"
+    return f"{name} arrived, sha256 match"
+
+
 def t_reconnect(mac_factory, store, port):
     mac = mac_factory(new=False)
     t0 = time.time()
@@ -526,6 +592,8 @@ def main():
     if want("background"): run("background + Doze keep the link", t_background, mac)
     if want("fold"): run("fold/unfold while connected", t_fold, mac)
     if want("interrupt"): run("interrupted download fails fast", t_interrupted, mac, tmp)
+    if want("sharefile"): run("share a photo from another app to the Mac", t_share_file, mac, tmp)
+    if want("confirm") and not args.relay: run("external pairing link needs confirmation", t_link_needs_confirm, mac, tmp, port + 2)
     if want("calls"): run("incoming call: answer + hang up from Mac", t_call, mac)
     if want("calls"): run("incoming call: decline from Mac", t_call_decline, mac)
     if want("calls"): run("dial from Mac", t_dial, mac)

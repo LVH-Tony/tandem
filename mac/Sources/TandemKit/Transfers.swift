@@ -25,8 +25,9 @@ public final class Transfers {
 
     public private(set) var items: [String: TransferInfo] = [:]
     public var onChange: ((TransferInfo) -> Void)?
-    /// A transfer the phone started on its own (shared file).
-    public var onIncomingFile: ((TransferInfo) -> Void)?
+    /// A transfer the phone started on its own (shared file). Must move it to its final place and return
+    /// that URL, or throw; the phone is told "saved" only after this succeeds.
+    public var onIncomingFile: ((TransferInfo) throws -> URL)?
 
     private final class In {
         var handle: FileHandle
@@ -203,18 +204,29 @@ public final class Transfers {
                 fail(xid, "checksum mismatch")
                 return
             }
-            reply(["t": "xfer.done", "xid": .string(xid), "ok": true])
-            if var info = items[xid] {
-                info.finished = true
-                info.done = info.size
-                items[xid] = info
-                onChange?(info)
-                if let re = t.re, let e = expecting.removeValue(forKey: re) {
-                    e.cont.resume(returning: t.url)
-                } else {
-                    onIncomingFile?(info)
+            guard var info = items[xid] else { return }
+            if let re = t.re, let e = expecting.removeValue(forKey: re) {
+                reply(["t": "xfer.done", "xid": .string(xid), "ok": true])
+                e.cont.resume(returning: t.url)
+            } else {
+                // A shared file: commit it to its final place first, then confirm (or report why not).
+                do {
+                    let final = try onIncomingFile?(info) ?? t.url
+                    info.url = final
+                    reply(["t": "xfer.done", "xid": .string(xid), "ok": true])
+                } catch {
+                    reply(["t": "xfer.done", "xid": .string(xid), "ok": false, "error": .string("Mac could not save it: \(error.localizedDescription)")])
+                    Self.discard(t.url)
+                    info.failed = "\(error)"
+                    items[xid] = info
+                    onChange?(info)
+                    return
                 }
             }
+            info.finished = true
+            info.done = info.size
+            items[xid] = info
+            onChange?(info)
         case "xfer.ack":
             guard let o = outgoing[xid] else { return }
             o.acked = max(o.acked, f["seq"]?.int ?? -1)

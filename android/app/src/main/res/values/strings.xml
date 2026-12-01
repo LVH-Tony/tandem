@@ -61,4 +61,10 @@
     <string name="ring_title">Found it!</string>
     <string name="ring_text">Your Mac is ringing this phone. Tap to stop.</string>
     <string name="ring_stop">Stop</string>
+    <string name="pair_confirm_title">Pair with %1$s?</string>
+    <string name="pair_confirm_body">This Mac will see your texts, calls, notifications, photos and files. Only continue if you just scanned or opened this code on your own Mac.</string>
+    <string name="pair_confirm_relay">Relay: %1$s</string>
+    <string name="pair_confirm_replace">This replaces %1$s. That Mac will lose access.</string>
+    <string name="pair_confirm_yes">Pair</string>
+    <string name="pair_confirm_auth">Confirm pairing with %1$s</string>
 </resources>

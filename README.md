@@ -2,6 +2,8 @@
 
 Phone Link for your Mac and your Galaxy Z Fold 8. Texts, calls, notifications, photos, clipboard and files from the phone, in one native Mac window and the menu bar. End-to-end encrypted: on the same Wi-Fi the two talk directly, and anywhere else through a relay that never sees names or content, only a random room id and the timing and size of encrypted frames.
 
+> **Tested on:** a Pixel 9 Pro Fold emulator (Android 16) with the real Mac app and the deployed relay. It has **not run on a physical Galaxy Z Fold 8 yet**. Do the 12-step pass in [docs/fold-acceptance.md](docs/fold-acceptance.md) on first use.
+
 ## Install
 
 **Mac** (macOS 15+, no Xcode needed, Command Line Tools are enough):
@@ -22,8 +24,8 @@ Installing over adb matters. Android 13+ blocks notification access and SMS perm
 
 ## Pair
 
-1. Open Tandem on the Mac. It shows a QR code.
-2. Open Tandem on the phone and tap **Scan the code**.
+1. Open Tandem on the Mac. It shows a QR code. To install the phone app without a cable, choose **Get the Android app** and scan that code with the phone's camera instead.
+2. Open Tandem on the phone, tap **Scan the code**, and press **Pair** on the confirmation. Pairing always asks first. Replacing a Mac that is already paired also asks for the phone's lock, so a stray link cannot hand your phone to another Mac.
 3. On the phone, tap **Allow** on each feature row. On a Samsung, also allow **Stay connected**, which turns off battery optimisation; without it, One UI stops the app in the background.
 
 That's it. The phone reconnects by itself after reboots, network changes and app updates.
@@ -68,12 +70,12 @@ Layout: `mac/` holds the Swift package (TandemKit core, TandemUI views, the app,
 
 ```bash
 make test        # crypto test vectors on both sides, plus tamper, replay and wrong-key cases
-make e2e         # emulator <-> headless Mac over LAN: 19 real flows
-make e2e-relay   # the same over the deployed relay (18; the wrong-key test is LAN only)
+make e2e         # emulator <-> headless Mac over LAN: 21 real flows
+make e2e-relay   # the same over the deployed relay (19; the two pairing tests run on LAN only)
 make snap        # renders every Mac screen with sample data
 ```
 
-The flows: SMS in and out, contacts, notification mirror and dismiss, replying to a messaging app's notification, photos (live add, thumbnail, original with SHA-256), files both ways with receiver confirmation, share a link, find my phone, calls (answer, decline, dial, hang up), the link surviving the background, forced Doze and fold changes, an interrupted download failing in about 2 s, reconnect after the Mac restarts, and a wrong pairing key being refused.
+The flows: SMS in and out, contacts, notification mirror and dismiss, replying to a messaging app's notification, photos (live add, thumbnail, original with SHA-256), files both ways with receiver confirmation, share a link, find my phone, calls (answer, decline, dial, hang up), the link surviving the background, forced Doze and fold changes, an interrupted download failing in about 2 s, reconnect after the Mac restarts, a photo shared from another app arriving byte-identical, an external pairing link changing nothing until you press Pair, and a wrong pairing key being refused.
 
 Not automated: native Mac banners and photo auto-import live in the GUI layer, and are checked by hand and in renders.
 
@@ -91,3 +93,7 @@ This deploys `relay/` with Wrangler to your Cloudflare account. It runs on the W
 
 - Swift builds against the macOS 26.5 SDK, because the 27 SDK's SwiftUI macros need Xcode's plugin. The Makefile picks the right SDK.
 - `mac/.build` is a symlink to `~/Library/Caches/tandem-build`. Builds inside this folder hit SQLite "disk I/O error"s, probably because a sync tool hard-links files here.
+
+## License
+
+Private project, no license granted. Pick one before publishing the source.

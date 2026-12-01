@@ -148,15 +148,51 @@ object Sms {
                 val segments = sm.divideMessage(body).size
                 if (segments > MAX_SEGMENTS) return Hub.fail(f, "too long: $segments texts (limit $MAX_SEGMENTS)")
                 if (addrs.size > MAX_RECIPIENTS) return Hub.fail(f, "too many recipients (limit $MAX_RECIPIENTS)")
-                for (a in addrs) {
-                    val parts = sm.divideMessage(body)
-                    if (parts.size > 1) sm.sendMultipartTextMessage(a, null, parts, null, null) else sm.sendTextMessage(a, null, body, null, null)
-                }
+                val failures = sendAndWait(ctx, sm, addrs, body)
                 val tid = runCatching { Telephony.Threads.getOrCreateThreadId(ctx, addrs.toSet()) }.getOrDefault(0L)
-                Hub.reply(f, msg("sms.sent", "ok" to true, "threadId" to tid.toString(), "group" to (addrs.size > 1)))
-                Hub.log("sms", "Sent a text to ${addrs.joinToString()}")
+                if (failures.isEmpty()) {
+                    Hub.reply(f, msg("sms.sent", "ok" to true, "threadId" to tid.toString(), "group" to (addrs.size > 1)))
+                    Hub.log("sms", "Sent a text to ${addrs.joinToString()}")
+                } else {
+                    Hub.fail(f, "not sent: ${failures.distinct().joinToString()}")
+                    Hub.log("sms", "Text to ${addrs.joinToString()} failed: ${failures.distinct().joinToString()}")
+                }
             }
         }
+    }
+
+    /** Sends every part and waits for the radio's sent result for each; returns the failure reasons. */
+    private fun sendAndWait(ctx: Context, sm: SmsManager, addrs: List<String>, body: String): List<String> {
+        val parts = sm.divideMessage(body)
+        val action = "io.tandem.SMS_SENT." + java.util.UUID.randomUUID()
+        val total = parts.size * addrs.size
+        val latch = java.util.concurrent.CountDownLatch(total)
+        val failures = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                if (resultCode != android.app.Activity.RESULT_OK) failures += when (resultCode) {
+                    SmsManager.RESULT_ERROR_NO_SERVICE -> "no service"
+                    SmsManager.RESULT_ERROR_RADIO_OFF -> "radio off"
+                    SmsManager.RESULT_ERROR_NULL_PDU -> "bad message"
+                    else -> "error $resultCode"
+                }
+                latch.countDown()
+            }
+        }
+        ctx.registerReceiver(receiver, android.content.IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+        try {
+            var n = 0
+            for (a in addrs) {
+                val intents = ArrayList(parts.map {
+                    android.app.PendingIntent.getBroadcast(ctx, n++, android.content.Intent(action).setPackage(ctx.packageName), android.app.PendingIntent.FLAG_IMMUTABLE)
+                })
+                if (parts.size > 1) sm.sendMultipartTextMessage(a, null, parts, intents, null) else sm.sendTextMessage(a, null, body, intents[0], null)
+            }
+            if (!latch.await(45, java.util.concurrent.TimeUnit.SECONDS)) failures += "no answer from the radio"
+        } finally {
+            runCatching { ctx.unregisterReceiver(receiver) }
+        }
+        return failures
     }
 
     fun threads(ctx: Context, limit: Int): List<Map<String, Any?>> {
