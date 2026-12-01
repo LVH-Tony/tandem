@@ -34,20 +34,38 @@ object Calls {
                     else -> "idle"
                 }
                 val number = i.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
+                // Ringing arrives first without the number; give the numbered copy a moment.
+                if (number == null && st == "ringing" && lastState != "ringing") {
+                    pendingRing?.let { handler.removeCallbacks(it) }
+                    val r = Runnable { deliver(c, st, null) }
+                    pendingRing = r
+                    handler.postDelayed(r, 700)
+                    return
+                }
+                pendingRing?.let { handler.removeCallbacks(it); pendingRing = null }
+                deliver(c, st, number)
+            }
+        }
+        ctx.registerReceiver(r, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED), Context.RECEIVER_EXPORTED)
+        receiver = r
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingRing: Runnable? = null
+
+    private fun deliver(c: Context, st: String, number: String?) {
+        run {
                 // The broadcast arrives twice (with and without the number); keep the one with it.
-                if (number == null && st == lastState) return
+                if (number == null && st == lastState) return@run
                 if (st == "ringing") incoming = true
-                if (st == "idle" && lastState == "idle") return
+                if (st == "idle" && lastState == "idle") return@run
                 if (number != null) lastNumber = number
                 lastState = st
                 val n = number ?: lastNumber
                 Hub.send(msg("call.state", "state" to st, "number" to n, "name" to Contacts.nameFor(c, n), "incoming" to incoming))
                 if (st == "ringing") Hub.log("call", "Incoming call from ${Contacts.nameFor(c, n) ?: n ?: "unknown"}")
                 if (st == "idle") { incoming = false; lastNumber = null }
-            }
         }
-        ctx.registerReceiver(r, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED), Context.RECEIVER_EXPORTED)
-        receiver = r
     }
 
     fun stop(ctx: Context) {

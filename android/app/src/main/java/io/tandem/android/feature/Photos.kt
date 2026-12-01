@@ -112,16 +112,16 @@ object Photos {
                 Hub.reply(f, msg("photos", "items" to items, "total" to total, "offset" to f.int("offset", 0)))
             }
             "photo.thumb.req" -> {
-                val id = f.str("id")?.toLongOrNull() ?: return
+                val id = f.str("pid")?.toLongOrNull() ?: return Hub.fail(f, "no photo id")
                 val (video, _) = kindOf(ctx, id) ?: return Hub.fail(f, "gone")
                 val px = f.int("size", 320).coerceIn(64, 1024)
                 val bmp = ctx.contentResolver.loadThumbnail(itemUri(id, video), Size(px, px), null)
                 val out = ByteArrayOutputStream()
                 bmp.compress(Bitmap.CompressFormat.JPEG, 82, out)
-                Hub.reply(f, msg("photo.thumb", "id" to id.toString()), out.toByteArray())
+                Hub.reply(f, msg("photo.thumb", "pid" to id.toString()), out.toByteArray())
             }
             "photo.full.req" -> {
-                val id = f.str("id")?.toLongOrNull() ?: return
+                val id = f.str("pid")?.toLongOrNull() ?: return Hub.fail(f, "no photo id")
                 val (video, row) = kindOf(ctx, id) ?: return Hub.fail(f, "gone")
                 val uri = itemUri(id, video)
                 val input = ctx.contentResolver.openInputStream(uri) ?: return Hub.fail(f, "cannot open")
@@ -130,7 +130,7 @@ object Photos {
                 }
             }
             "photo.delete" -> {
-                val id = f.str("id")?.toLongOrNull() ?: return
+                val id = f.str("pid")?.toLongOrNull() ?: return Hub.fail(f, "no photo id")
                 val (video, _) = kindOf(ctx, id) ?: return Hub.fail(f, "gone")
                 val req = MediaStore.createDeleteRequest(ctx.contentResolver, listOf(itemUri(id, video)))
                 val i = Intent(ctx, DeleteActivity::class.java).putExtra("sender", req.intentSender).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

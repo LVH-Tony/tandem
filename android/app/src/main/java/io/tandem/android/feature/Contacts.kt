@@ -13,7 +13,7 @@ object Contacts {
         when (f.type) {
             "contacts.req" -> Hub.reply(f, msg("contacts", "contacts" to all(ctx)))
             "contact.photo.req" -> {
-                val id = f.str("id")?.toLongOrNull() ?: return
+                val id = f.str("cid")?.toLongOrNull() ?: return Hub.fail(f, "no contact id")
                 val uri = Uri.withAppendedPath(
                     android.content.ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id),
                     ContactsContract.Contacts.Photo.CONTENT_DIRECTORY,
@@ -21,7 +21,7 @@ object Contacts {
                 val bytes = ctx.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.Photo.PHOTO), null, null, null)?.use {
                     if (it.moveToFirst()) it.getBlob(0) else null
                 } ?: return Hub.fail(f, "no photo")
-                Hub.reply(f, msg("contact.photo", "id" to id.toString()), bytes)
+                Hub.reply(f, msg("contact.photo", "cid" to id.toString()), bytes)
             }
         }
     }

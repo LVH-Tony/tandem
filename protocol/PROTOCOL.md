@@ -22,7 +22,7 @@ Keys come from the secret with HKDF-SHA256 and salt `tandem-v1`:
 
 ## Handshake
 
-Each new connection starts with each side sending a **text** frame:
+Each new connection starts with the phone sending a **text** hello. The Mac answers each phone hello with its own, carrying `echo` = the phone nonce it answers, so a phone that sent two hellos keeps only the matching answer:
 
 ```json
 {"t":"hello","v":1,"role":"phone","nonce":"<b64 16 bytes>","proof":"<b64>","name":"Galaxy Z Fold8"}
@@ -43,7 +43,7 @@ After the handshake every frame is **binary**: `ChaCha20-Poly1305(key, nonce, pl
 
 Plaintext = `u32 big-endian header length || header JSON (UTF-8) || body bytes`.
 
-Header fields: `t` type (required), `id` request id, `re` the id it answers.
+Header fields: `t` type (required), `id` request id, `re` the id it answers. `id` is reserved for requests, so payload ids use other names (`pid`, `cid`, `key`, `xid`).
 
 ## Messages
 
@@ -62,15 +62,15 @@ Header fields: `t` type (required), `id` request id, `re` the id it answers.
 | sms.send / sms.sent | m→p / p→m | addresses, body / ok, error? | |
 | sms.new | p→m | threadId, message | |
 | contacts.req / contacts | m→p / p→m | / contacts[{id,name,numbers[{n,label}],photo}] | |
-| contact.photo.req / contact.photo | m→p / p→m | id | jpeg |
+| contact.photo.req / contact.photo | m→p / p→m | cid | jpeg |
 | call.state | p→m | state ringing/offhook/idle, number, name, incoming | |
 | call.log.req / call.log | m→p / p→m | limit / calls[{number,name,type,date,duration}] | |
 | call.answer / call.decline / call.end / call.dial | m→p | number (dial) | |
 | photos.req / photos | m→p / p→m | offset, limit / items[{id,kind,name,date,w,h,size,mime,duration}], total | |
-| photo.thumb.req / photo.thumb | m→p / p→m | id | jpeg |
-| photo.full.req | m→p | id | answered by a transfer, purpose `photo` |
+| photo.thumb.req / photo.thumb | m→p / p→m | pid, size? | jpeg |
+| photo.full.req | m→p | pid | answered by a transfer, purpose `photo` |
 | photos.changed | p→m | | |
-| photo.delete | m→p | id | |
+| photo.delete | m→p | pid | |
 | fs.list / fs.entries | m→p / p→m | path / path, entries[{name,dir,size,mtime}] | |
 | fs.get | m→p | path | answered by a transfer, purpose `fs` |
 | xfer.start | both | xid, name, size, mime, purpose, re? | |

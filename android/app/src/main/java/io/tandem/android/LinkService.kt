@@ -29,6 +29,14 @@ class LinkService : Service() {
         Hub.init(this)
         ServiceCompat.startForeground(this, 1, build(getString(R.string.status_searching)), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         Hub.startLink()
+        // Listeners get unbound after updates and by aggressive battery savers; ask for a rebind.
+        if (io.tandem.android.feature.Notifications.listener == null &&
+            androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+        ) {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, io.tandem.android.feature.TandemNotificationListener::class.java),
+            )
+        }
         watch = Hub.scope.launch {
             Hub.status.collect { st ->
                 val text = when (st.state) {

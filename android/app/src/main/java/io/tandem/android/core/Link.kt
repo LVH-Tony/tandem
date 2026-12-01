@@ -157,8 +157,10 @@ class Link(
 
     /** Drops the current session (e.g. after re-pairing). */
     fun reset() {
+        loop?.cancel()
         session?.close()
-        kick()
+        session = null
+        loop = scope.launch(Dispatchers.IO) { runLoop() }
     }
 
     fun send(header: JSONObject, body: ByteArray = Frame.EMPTY): Boolean = session?.send(header, body) ?: false
@@ -266,7 +268,7 @@ class Link(
     private suspend fun tryRelay(p: Pairing): Session? {
         if (p.relay.isBlank()) return null
         val base = p.relay.trimEnd('/').replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
-        return handshake(p, "$base/r/${p.roomId}?role=phone", "relay", 25_000)
+        return handshake(p, "$base/r/${p.roomId}?role=phone", "relay", 10_000)
     }
 
     private suspend fun handshake(p: Pairing, url: String, kind: String, timeoutMs: Long): Session? {
