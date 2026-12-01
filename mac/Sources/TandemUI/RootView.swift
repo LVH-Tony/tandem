@@ -135,13 +135,13 @@ struct Sidebar: View {
             PhoneCard().padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
             List(selection: $section) {
                 ForEach(Pane.allCases) { s in
-                    NavigationLink(value: s) {
-                        Label {
-                            Text(s.title).foregroundStyle(.primary)
-                        } icon: {
-                            Image(systemName: s.symbol).foregroundStyle(Brand.indigo)
-                        }
+                    // Tag-based rows: value-based NavigationLinks left the page unchanged on some clicks.
+                    Label {
+                        Text(s.title).foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: s.symbol).foregroundStyle(Brand.indigo)
                     }
+                    .tag(s)
                     .badge(badge(s))
                 }
             }

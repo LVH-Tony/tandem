@@ -39,7 +39,8 @@ public final class PhoneStore {
     public private(set) var pairingVersion = 0
     public var fsError: String?
 
-    @ObservationIgnored private var contactIndex: [String: Contact] = [:]
+    /// Observed so rows re-render with names once contacts arrive after the threads.
+    private var contactIndex: [String: Contact] = [:]
     @ObservationIgnored private let images = NSCache<NSString, NSImage>()
     @ObservationIgnored private var iconRequests: Set<String> = []
     @ObservationIgnored private var clipTimer: Timer?
