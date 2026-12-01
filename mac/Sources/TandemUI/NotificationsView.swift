@@ -56,8 +56,10 @@ struct AppGroup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                AppIcon(pkg: pkg, size: 18)
-                Text(items.first?.app ?? pkg).font(.subheadline.weight(.semibold))
+                Text((items.first?.app ?? pkg).uppercased()).font(.caption.weight(.semibold)).tracking(0.6)
+                Text("\(items.count)").font(.caption2.weight(.bold)).monospacedDigit()
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Color.primary.opacity(0.08), in: Capsule())
                 Spacer()
                 Menu {
                     Button("Mute \(items.first?.app ?? "this app") on the Mac") { store.mute(pkg) }

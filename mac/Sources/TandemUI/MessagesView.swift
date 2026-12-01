@@ -59,6 +59,7 @@ struct MessagesView: View {
             if let id { composing = false; store.markRead(id) }
         }
         .onAppear { if selected == nil, !composing { selected = store.threads.first?.id } }
+        .onChange(of: store.threads.first?.id) { _, first in if selected == nil, !composing { selected = first } }
     }
 
     private var filtered: [SmsThread] {

@@ -111,7 +111,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Hub.init(this)
-        handleIntent(intent)
+        // A recreated activity (fold, rotation, dark mode) gets its old intent back: never re-pair from it.
+        if (savedInstanceState == null) handleIntent(intent)
         if (Pairing.load(this) != null) LinkService.start(this)
         setContent { TandemTheme { Root(pairLink) } }
     }
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(i: Intent?) {
         val data = i?.dataString ?: return
         if (data.startsWith("tandem://pair")) {
+            setIntent(Intent(this, MainActivity::class.java))
             val p = Pairing.parse(data)
             if (p != null) {
                 Hub.pair(p)
@@ -247,34 +249,36 @@ fun LinkArt(state: LinkState, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val stroke = w * 0.018f
+        val stroke = minOf(w, h * 1.7f) * 0.016f
         // laptop
-        val lw = w * 0.46f
+        val unit = minOf(w, h * 1.7f)
+        val ox = (w - unit) / 2
+        val lw = unit * 0.40f
         val lh = lw * 0.64f
-        val lx = w * 0.46f
-        val ly = h * 0.30f
+        val lx = ox + unit * 0.56f
+        val ly = h * 0.18f
         drawRoundRect(card, Offset(lx, ly), Size(lw, lh), CornerRadius(w * 0.03f))
         drawRoundRect(ink, Offset(lx, ly), Size(lw, lh), CornerRadius(w * 0.03f), style = Stroke(stroke))
         drawRoundRect(primary.copy(alpha = 0.12f), Offset(lx + lw * 0.07f, ly + lh * 0.1f), Size(lw * 0.86f, lh * 0.78f), CornerRadius(w * 0.012f))
         drawRoundRect(ink, Offset(lx - lw * 0.08f, ly + lh), Size(lw * 1.16f, h * 0.035f), CornerRadius(w * 0.02f))
         // folding phone, open
-        val pw = w * 0.30f
+        val pw = unit * 0.27f
         val ph = pw * 1.02f
-        val px = w * 0.06f
-        val py = h * 0.40f
+        val px = ox + unit * 0.04f
+        val py = h * 0.26f
         drawRoundRect(card, Offset(px, py), Size(pw, ph), CornerRadius(w * 0.035f))
         drawRoundRect(ink, Offset(px, py), Size(pw, ph), CornerRadius(w * 0.035f), style = Stroke(stroke))
         drawLine(faint, Offset(px + pw / 2, py + stroke), Offset(px + pw / 2, py + ph - stroke), stroke * 0.6f)
         drawRoundRect(mint.copy(alpha = 0.16f), Offset(px + pw * 0.08f, py + ph * 0.08f), Size(pw * 0.84f, ph * 0.84f), CornerRadius(w * 0.02f))
         // link
-        val from = Offset(px + pw + w * 0.02f, py + ph * 0.45f)
-        val to = Offset(lx - w * 0.02f, ly + lh * 0.55f)
+        val from = Offset(px + pw + stroke * 3f, py + ph * 0.5f)
+        val to = Offset(lx - stroke * 3f, ly + lh * 0.6f)
         val color = when (state) {
             LinkState.CONNECTED -> mint
             LinkState.SEARCHING -> primary
             LinkState.UNPAIRED -> faint
         }
-        val dash = w * 0.03f
+        val dash = stroke * 1.8f
         drawLine(
             color, from, to, stroke * 1.4f, StrokeCap.Round,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.9f), if (state == LinkState.UNPAIRED) 0f else -phase * dash * 3.8f),
@@ -436,8 +440,8 @@ private fun Hero(status: LinkStatus) {
     }
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp)) {
-            LinkArt(status.state, Modifier.fillMaxWidth().height(150.dp))
-            Spacer(Modifier.height(14.dp))
+            LinkArt(status.state, Modifier.fillMaxWidth().height(160.dp))
+            Spacer(Modifier.height(20.dp))
             if (chip.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(chipColor))

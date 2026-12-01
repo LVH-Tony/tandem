@@ -49,6 +49,7 @@ MainActor.assumeIsolated {
             render(RootView(section: pane).environment(store), size: size, name: pane.rawValue, dark: dark)
         }
         render(RootView().environment(fresh), size: size, name: "pairing", dark: dark)
+        render(SidebarSnapshot().environment(store), size: CGSize(width: 260, height: 520), name: "sidebar", dark: dark)
         render(MenuBarView().environment(store).background(Color(nsColor: .windowBackgroundColor)), size: CGSize(width: 340, height: 420), name: "menubar", dark: dark)
     }
     // Incoming call state.

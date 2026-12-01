@@ -116,6 +116,7 @@ object Hub {
     fun fail(req: Frame, why: String) = reply(req, msg("err", "msg" to why))
 
     fun log(kind: String, text: String) {
+        if (_activity.value.firstOrNull()?.text == text) return
         _activity.value = (listOf(ActivityItem(System.currentTimeMillis(), kind, text)) + _activity.value).take(40)
         Log.i("Tandem", "[$kind] $text")
     }

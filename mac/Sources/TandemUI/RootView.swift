@@ -339,3 +339,10 @@ struct ToastStack: View {
         .animation(.spring(duration: 0.3), value: store.toasts)
     }
 }
+
+/// The sidebar on its own, for snapshots (an offscreen window cannot capture the real sidebar backdrop).
+public struct SidebarSnapshot: View {
+    @State private var section: Pane? = .messages
+    public init() {}
+    public var body: some View { Sidebar(section: $section).background(Color(nsColor: .windowBackgroundColor)) }
+}
