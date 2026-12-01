@@ -31,7 +31,7 @@ struct PairingView: View {
                     if asSheet { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
                 }
                 .controlSize(.regular)
-                Text("Pairing again replaces the phone that was paired before.").font(.caption).foregroundStyle(.tertiary)
+                Text("A new pairing replaces the phone you paired before.").font(.caption).foregroundStyle(.tertiary)
             }
             .frame(maxWidth: 360)
             VStack(spacing: 14) {
@@ -54,7 +54,8 @@ struct PairingView: View {
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
-            link = store.paired ? store.link.pairingLink() : store.newPairing()
+            // Reuse an unused code (so a phone mid-scan still matches); make one only when none exists.
+            link = store.link.pairing != nil ? store.link.pairingLink() : store.newPairing()
         }
         .onChange(of: store.connected) { _, c in if c && asSheet { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dismiss() } } }
     }

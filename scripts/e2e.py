@@ -342,6 +342,15 @@ def t_files(mac, tmp):
 
 
 def t_clip(mac):
+    # The emulator mirrors its clipboard into the host Mac's, so save and restore the user's clipboard.
+    saved = subprocess.run(["pbpaste"], capture_output=True).stdout
+    try:
+        return _clip(mac)
+    finally:
+        subprocess.run(["pbcopy"], input=saved)
+
+
+def _clip(mac):
     text = f"clip from mac {random.randrange(10000)}"
     mac.send({"t": "clip", "text": text})
     time.sleep(1.5)
@@ -423,7 +432,7 @@ def main():
     if want("photos"): run("photos: live add, thumb, original", t_photos, mac, tmp)
     if want("files"): run("files both ways + browse", t_files, mac, tmp)
     if want("share"): run("share link to Mac", t_share, mac)
-    if want("clip"): run("clipboard round trip", t_clip, mac)
+    if "clip" in only: run("clipboard round trip", t_clip, mac)  # opt-in: it touches the host clipboard
     if want("ring"): run("find my phone", t_ring, mac)
     if want("calls"): run("incoming call: answer + hang up from Mac", t_call, mac)
     if want("calls"): run("incoming call: decline from Mac", t_call_decline, mac)

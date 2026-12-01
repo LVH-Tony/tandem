@@ -175,12 +175,13 @@ struct PhoneCard: View {
                 }
                 .font(.caption)
                 HStack(spacing: 6) {
-                    Button { store.ring() } label: { Label("Ring", systemImage: "speaker.wave.2") }
+                    CardAction(icon: "speaker.wave.2.fill", label: "Ring") { store.ring() }
                         .help("Ring your phone at full volume, even on silent")
-                    Spacer(minLength: 0)
+                    CardAction(icon: "doc.on.clipboard.fill", label: "Clipboard") { store.sendClipboard() }
+                        .help("Send the Mac clipboard to your phone")
+                    CardAction(icon: "arrow.up.doc.fill", label: "Send") { pickAndSend(store) }
+                        .help("Send files to your phone")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
         }
         .padding(12)
@@ -212,6 +213,34 @@ struct PhoneCard: View {
         case .unpaired: return "Not paired"
         }
     }
+}
+
+struct CardAction: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Brand.indigo)
+                Text(label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 7)
+            .background(Brand.indigo.opacity(hover ? 0.14 : 0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hover = h } }
+    }
+}
+
+@MainActor
+func pickAndSend(_ store: PhoneStore) {
+    let p = NSOpenPanel()
+    p.allowsMultipleSelection = true
+    p.canChooseDirectories = false
+    p.prompt = "Send"
+    if p.runModal() == .OK { store.sendFiles(p.urls) }
 }
 
 /// A small open-Fold glyph drawn with shapes.
@@ -296,7 +325,7 @@ struct OfflineBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             ProgressView().controlSize(.small)
-            Text("Waiting for **\(store.phoneName)**. Open Tandem on the phone; it connects over Wi-Fi or the internet.")
+            Text("Waiting for **\(store.phoneName)**. Open Tandem on the phone. It connects over Wi-Fi or the internet.")
                 .font(.callout)
             Spacer()
         }

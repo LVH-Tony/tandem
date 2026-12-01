@@ -37,7 +37,7 @@ public struct SettingsView: View {
                             }
                         }
                     Toggle("Sync clipboard from Mac to phone automatically", isOn: $store.clipboardSync)
-                    Text("Password-manager copies are never sent. Phone → Mac: use Send clipboard on the phone or its quick tile.")
+                    Text("Tandem never sends copies from password managers. Phone → Mac: use Send clipboard on the phone or its quick tile.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -73,7 +73,7 @@ public struct SettingsView: View {
                             NSWorkspace.shared.open(PhoneStore.importFolder)
                         }.buttonStyle(.link)
                     }
-                    Text("New shots from the last day are copied at full quality while the phone is connected.").font(.caption).foregroundStyle(.secondary)
+                    Text("While the phone is connected, Tandem copies new shots from the last day at full quality.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)
@@ -82,13 +82,13 @@ public struct SettingsView: View {
             Form {
                 Section("What Tandem cannot do") {
                     Label("Call audio stays on the phone or its earbuds. Android does not let apps carry call audio to another device.", systemImage: "phone")
-                    Label("New conversations go out as SMS. RCS chats can be answered from their notification.", systemImage: "message")
-                    Label("Picture messages can be viewed, not sent.", systemImage: "photo")
+                    Label("New conversations go out as SMS. Answer RCS chats from their notification.", systemImage: "message")
+                    Label("You can view picture messages but not send them.", systemImage: "photo")
                     Label("No screen mirroring or app streaming.", systemImage: "rectangle.on.rectangle.slash")
                 }
                 .labelStyle(.titleAndIcon)
                 Section("Privacy") {
-                    Text("Phone and Mac share a key made when you scan the code. On the same Wi-Fi they talk directly; elsewhere they go through a relay that only ever sees encrypted bytes.")
+                    Text("Phone and Mac share a key made when you scan the code. On the same Wi-Fi they talk directly. Elsewhere they use a relay that only ever sees encrypted bytes.")
                         .font(.callout)
                     LabeledContent("Relay", value: store.link.pairing?.relayURL ?? Pairing.defaultRelay)
                 }

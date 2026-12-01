@@ -90,6 +90,9 @@ public final class PhoneLink {
         return p
     }
 
+    /// Re-reads the pairing file (used by previews and tests).
+    public func reload() { pairing = Pairing.load(from: storeURL) }
+
     public func unpair() {
         Pairing.clear(at: storeURL)
         pairing = nil

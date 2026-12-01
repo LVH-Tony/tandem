@@ -18,7 +18,7 @@ struct CallsView: View {
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10)
                 if store.missing.contains("call") { PermissionNote(feature: "Calls").padding(.horizontal, 20).padding(.bottom, 8) }
                 if shown.isEmpty {
-                    EmptyState(symbol: "phone", title: "No calls yet", detail: "Calls to and from your phone are listed here.")
+                    EmptyState(symbol: "phone", title: "No calls yet", detail: "Calls to and from your phone show up here.")
                 } else {
                     List(shown) { c in CallRow(call: c) { store.dial(c.number ?? "") } }
                         .listStyle(.inset)

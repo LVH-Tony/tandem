@@ -25,7 +25,7 @@ object Clipboard {
     @Volatile var lastFromMac: String? = null
 
     fun receive(ctx: Context, text: String) {
-        if (text.isEmpty()) return
+        if (text.isEmpty() || text == lastFromMac) return
         lastFromMac = text
         val cm = ctx.getSystemService(ClipboardManager::class.java)
         cm.setPrimaryClip(ClipData.newPlainText("From Mac", text))

@@ -26,7 +26,7 @@
     <string name="allow">Allow</string>
     <string name="hero_connected">Linked to %1$s</string>
     <string name="hero_looking">Looking for %1$s</string>
-    <string name="hero_looking_sub">Open Tandem on the Mac. Same Wi-Fi is fastest; anywhere else works over the encrypted relay.</string>
+    <string name="hero_looking_sub">Open Tandem on the Mac. Same Wi-Fi is fastest. Anywhere else, it connects over the encrypted relay.</string>
     <string name="chip_wifi">Wi-Fi</string>
     <string name="chip_relay">Internet relay</string>
     <string name="chip_searching">Connecting</string>
