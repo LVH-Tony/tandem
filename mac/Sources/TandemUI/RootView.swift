@@ -133,19 +133,15 @@ struct Sidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             PhoneCard().padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
-            List(selection: $section) {
-                ForEach(Pane.allCases) { s in
-                    // Tag-based rows: value-based NavigationLinks left the page unchanged on some clicks.
-                    Label {
-                        Text(s.title).foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: s.symbol).foregroundStyle(Brand.indigo)
+            // Plain buttons: List selection with value links / tags did not switch pages reliably.
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(Pane.allCases) { p in
+                        SidebarRow(pane: p, selected: (section ?? .messages) == p, badge: badge(p)) { section = p }
                     }
-                    .tag(s)
-                    .badge(badge(s))
                 }
+                .padding(.horizontal, 10)
             }
-            .listStyle(.sidebar)
         }
     }
 
@@ -155,6 +151,37 @@ struct Sidebar: View {
         case .notifications: return store.visibleNotifications.count
         default: return 0
         }
+    }
+}
+
+struct SidebarRow: View {
+    let pane: Pane
+    let selected: Bool
+    let badge: Int
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: pane.symbol).frame(width: 18).foregroundStyle(selected ? Color.white : Brand.indigo)
+                Text(pane.title).foregroundStyle(selected ? Color.white : Color.primary)
+                Spacer()
+                if badge > 0 {
+                    Text("\(badge)").font(.caption.weight(.semibold)).monospacedDigit()
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .foregroundStyle(selected ? Color.white : Color.secondary)
+                        .background((selected ? Color.white.opacity(0.22) : Color.primary.opacity(0.08)), in: Capsule())
+                }
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(selected ? AnyShapeStyle(Brand.indigo) : AnyShapeStyle(Color.primary.opacity(hover ? 0.06 : 0)),
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
