@@ -61,3 +61,4 @@ ts	id	event	commit	hash	note	result
 2026-12-01T16:07:32Z	waived-android-app-src-main-java-io-tandem-android-linkservice-kt	waive	a4aaf04		IO against sockets, Android providers and the relay: no pure model fits; exercised end to end by scripts/e2e.py (15 flows over LAN and relay, sha256 checks on transfers), level sampled	waived
 2026-12-01T16:31:26Z	wrongsecret	run	58a910a	6e11dd4602e4cff4	exit 0, 6.6 s	holds
 2026-12-01T16:31:33Z	wrongsecret	sync	58a910a	6e11dd4602e4cff4	Read PhoneLink.swift + Link.kt diffs: hellos no longer carry names (moved to encrypted 'hi'), active-channel drop now fails pending work. Proof check and key derivation unchanged, so the property's meaning is unchanged; the PhoneLink hello path is also exercised by e2e 'wrong secret is rejected' (pass, proof mismatch logged).	holds
+2026-12-01T16:31:36Z	wrongsecret	run	dbee5cb	6e11dd4602e4cff4	exit 0, 3.7 s	holds

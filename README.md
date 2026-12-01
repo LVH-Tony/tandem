@@ -68,10 +68,14 @@ Layout: `mac/` holds the Swift package (TandemKit core, TandemUI views, the app,
 
 ```bash
 make test        # crypto test vectors on both sides, plus tamper, replay and wrong-key cases
-make e2e         # emulator <-> headless Mac over LAN: 15 real flows (SMS, calls, photos, files, notifications…)
-make e2e-relay   # the same over the deployed relay
+make e2e         # emulator <-> headless Mac over LAN: 19 real flows
+make e2e-relay   # the same over the deployed relay (18; the wrong-key test is LAN only)
 make snap        # renders every Mac screen with sample data
 ```
+
+The flows: SMS in and out, contacts, notification mirror and dismiss, replying to a messaging app's notification, photos (live add, thumbnail, original with SHA-256), files both ways with receiver confirmation, share a link, find my phone, calls (answer, decline, dial, hang up), the link surviving the background, forced Doze and fold changes, an interrupted download failing in about 2 s, reconnect after the Mac restarts, and a wrong pairing key being refused.
+
+Not automated: native Mac banners and photo auto-import live in the GUI layer, and are checked by hand and in renders.
 
 `make e2e` needs a booted emulator (`emulator -avd tandem_fold`). Every flow uses the emulator's own console (`adb emu sms send`, `adb emu gsm call` and so on), so no real texts or calls go out. The clipboard test changes the host clipboard through the emulator's clipboard mirroring, so it only runs with `--only clip`.
 
