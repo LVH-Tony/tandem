@@ -13,6 +13,12 @@ import io.tandem.android.core.msg
 import io.tandem.android.feature.Clipboard
 import io.tandem.android.feature.Files
 import io.tandem.android.feature.FindPhone
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 
 /** Invisible activity: clipboard reads are only allowed while an activity has focus. */
 class ClipboardActivity : Activity() {
@@ -22,9 +28,11 @@ class ClipboardActivity : Activity() {
         if (!hasFocus || done) return
         done = true
         Hub.init(this)
-        val ok = Clipboard.sendCurrent(this)
-        Toast.makeText(this, if (ok) R.string.clip_sent else R.string.clip_failed, Toast.LENGTH_SHORT).show()
+        val auto = intent?.getBooleanExtra("auto", false) == true
+        val ok = Clipboard.sendCurrent(this, auto)
+        if (!auto) Toast.makeText(this, if (ok) R.string.clip_sent else R.string.clip_failed, Toast.LENGTH_SHORT).show()
         finish()
+        overridePendingTransition(0, 0)
     }
 }
 
@@ -80,14 +88,37 @@ class DeleteActivity : Activity() {
     }
 }
 
-/** Stops find-my-phone. */
-class RingActivity : Activity() {
+/** Full-screen "your Mac is ringing this phone" page, shown over the lock screen, with a big Stop. */
+class RingActivity : androidx.activity.ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        FindPhone.stop(this)
-        finish()
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        if (!FindPhone.ringing) { finish(); return }
+        setContent {
+            TandemTheme {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.material3.Text(getString(R.string.ring_title), style = androidx.compose.material3.MaterialTheme.typography.displaySmall)
+                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                        androidx.compose.material3.Text(getString(R.string.ring_screen_text), style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
+                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(40.dp))
+                        androidx.compose.material3.Button(
+                            onClick = { FindPhone.stop(this@RingActivity); finish() },
+                            modifier = androidx.compose.ui.Modifier.size(180.dp),
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                        ) { androidx.compose.material3.Text(getString(R.string.ring_stop), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall) }
+                    }
+                }
+            }
+        }
     }
 }
+
 
 class ClipTileService : TileService() {
     override fun onClick() {

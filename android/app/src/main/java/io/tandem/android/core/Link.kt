@@ -109,7 +109,8 @@ class Link(
     private val onClosed: (Session) -> Unit = {},
 ) {
     private val http = OkHttpClient.Builder()
-        .pingInterval(20, TimeUnit.SECONDS)
+        // No protocol-level pings: the app sends its own encrypted ping every 20 s and the Mac every 10 s.
+        // OkHttp's pong deadline was dropping healthy LAN sessions about once a minute.
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
@@ -256,7 +257,7 @@ class Link(
                     val j = runCatching { JSONObject(ev.s) }.getOrNull() ?: continue
                     if (j.optString("t") == "peer" && j.optString("state") == "left") { s.close(); break }
                 }
-                is Conn.Ev.Closed -> { s.alive = false; break }
+                is Conn.Ev.Closed -> { Log.i(TAG, "${s.kind} closed: ${ev.why}"); s.alive = false; break }
                 Conn.Ev.Open -> {}
             }
         }

@@ -75,6 +75,7 @@ object Hub {
         Sms.start(app)
         Photos.start(app)
         Calls.start(app)
+        io.tandem.android.feature.ClipWatcher.start(app)
     }
 
     fun stopLink() {

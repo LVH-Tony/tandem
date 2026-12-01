@@ -379,6 +379,7 @@ private val FEATURES = listOf(
     Feature("files", Icons.Outlined.Folder, R.string.f_files, R.string.f_files_sub, emptyList()),
     Feature("background", Icons.Outlined.BatteryChargingFull, R.string.f_background, R.string.f_background_sub,
         listOf(Manifest.permission.POST_NOTIFICATIONS)),
+    Feature("autoclip", Icons.Outlined.ContentPaste, R.string.f_autoclip, R.string.f_autoclip_sub, emptyList()),
 )
 
 private fun granted(ctx: Context, f: Feature): Boolean {
@@ -386,6 +387,7 @@ private fun granted(ctx: Context, f: Feature): Boolean {
     return when (f.key) {
         "notifications" -> NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
         "files" -> Environment.isExternalStorageManager()
+        "autoclip" -> io.tandem.android.feature.ClipWatcher.ready(ctx)
         "background" -> runtime && ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
         else -> runtime
     }
@@ -411,7 +413,7 @@ private fun HomeScreen(status: LinkStatus, onUnpaired: () -> Unit) {
 
     fun allow(f: Feature) {
         val missing = f.perms.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
-        val special = f.key.takeIf { it in setOf("notifications", "files", "background") }
+        val special = f.key.takeIf { it in setOf("notifications", "files", "background", "autoclip") }
         if (missing.isNotEmpty()) {
             pendingSpecial = special
             permLauncher.launch(missing.toTypedArray())
@@ -497,7 +499,7 @@ private fun SetupScreen(tick: Int, onDone: () -> Unit) {
     }
     fun allow(f: Feature) {
         val missing = f.perms.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
-        val special = f.key.takeIf { it in setOf("notifications", "files", "background") }
+        val special = f.key.takeIf { it in setOf("notifications", "files", "background", "autoclip") }
         if (missing.isNotEmpty()) { pendingSpecial = special; launcher.launch(missing.toTypedArray()) } else if (special != null) openSpecial(ctx, special)
     }
     val next = states.firstOrNull { !it.second }?.first
@@ -623,6 +625,10 @@ private fun openSpecial(ctx: Context, key: String) {
     val i = when (key) {
         "notifications" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         "files" -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+        "autoclip" -> {
+            if (!Settings.canDrawOverlays(ctx)) Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+            else { Toast.makeText(ctx, R.string.autoclip_adb, Toast.LENGTH_LONG).show(); return }
+        }
         "background" -> {
             if (ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)) return
             Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
