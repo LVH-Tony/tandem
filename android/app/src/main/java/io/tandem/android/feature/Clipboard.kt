@@ -125,7 +125,8 @@ class RingStopReceiver : android.content.BroadcastReceiver() {
 object ClipWatcher {
     @Volatile private var thread: Thread? = null
 
-    // Off until the trigger is proven not to loop on One UI 8 / Android 17.
+    // Off: One UI 8 / Android 17 logs no clipboard-denial line, so this KDE Connect technique has no trigger.
+    // Kept for phones where the log line exists; nothing starts it unless READ_LOGS + overlay are granted.
     fun enabled(ctx: Context) = ctx.getSharedPreferences("features", Context.MODE_PRIVATE).getBoolean("autoClip", false)
 
     fun ready(ctx: Context) =

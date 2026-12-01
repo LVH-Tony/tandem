@@ -382,7 +382,6 @@ private val FEATURES = listOf(
     Feature("files", Icons.Outlined.Folder, R.string.f_files, R.string.f_files_sub, emptyList()),
     Feature("background", Icons.Outlined.BatteryChargingFull, R.string.f_background, R.string.f_background_sub,
         listOf(Manifest.permission.POST_NOTIFICATIONS)),
-    Feature("autoclip", Icons.Outlined.ContentPaste, R.string.f_autoclip, R.string.f_autoclip_sub, emptyList()),
 )
 
 private fun granted(ctx: Context, f: Feature): Boolean {

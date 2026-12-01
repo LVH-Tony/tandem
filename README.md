@@ -50,7 +50,7 @@ That's it. The phone reconnects by itself after reboots, network changes and app
 - **RCS shows only what arrives while Tandem runs.** Android has no RCS API, so chats are rebuilt from notifications: no older history, and you can reply only while their latest message is still in the phone's notifications. New conversations started from the Mac go out as SMS.
 - **No MMS sending**, so no picture messages from the Mac. Group texts go out as separate SMS.
 - **No screen mirroring or app streaming**, by choice.
-- **Phone → Mac clipboard needs a tap.** Android 10+ blocks background clipboard reads.
+- **Phone → Mac clipboard needs a tap** (quick-settings tile, notification button or share). Android 10+ blocks background clipboard reads, and One UI 8 / Android 17 no longer logs the clipboard event that KDE Connect's workaround watches.
 
 ## How it works
 
