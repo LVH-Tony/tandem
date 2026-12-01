@@ -174,7 +174,11 @@ object AudioCtl {
                 val devices = runCatching { am.availableCommunicationDevices }.getOrDefault(emptyList())
                 val want = f.str("address")?.toIntOrNull()
                 val target = devices.firstOrNull { it.id == want } ?: devices.firstOrNull { name(it)?.first == f.str("route") }
-                if (target == null || (name(target)?.first == "phone")) am.clearCommunicationDevice() else am.setCommunicationDevice(target)
+                val toPhone = target == null || name(target)?.first == "phone"
+                // The modern API first; the legacy speakerphone switch is what some One UI builds honour mid-call.
+                if (toPhone) am.clearCommunicationDevice() else am.setCommunicationDevice(target!!)
+                @Suppress("DEPRECATION")
+                am.isSpeakerphoneOn = name(target ?: return true)?.first == "speaker"
             }
             else -> return false
         }

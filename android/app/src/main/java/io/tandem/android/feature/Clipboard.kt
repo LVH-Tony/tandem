@@ -125,7 +125,8 @@ class RingStopReceiver : android.content.BroadcastReceiver() {
 object ClipWatcher {
     @Volatile private var thread: Thread? = null
 
-    fun enabled(ctx: Context) = ctx.getSharedPreferences("features", Context.MODE_PRIVATE).getBoolean("autoClip", true)
+    // Off until the trigger is proven not to loop on One UI 8 / Android 17.
+    fun enabled(ctx: Context) = ctx.getSharedPreferences("features", Context.MODE_PRIVATE).getBoolean("autoClip", false)
 
     fun ready(ctx: Context) =
         ctx.checkSelfPermission(android.Manifest.permission.READ_LOGS) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
