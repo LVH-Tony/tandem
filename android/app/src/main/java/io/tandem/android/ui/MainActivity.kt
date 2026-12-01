@@ -157,7 +157,10 @@ private fun Root(pairLink: androidx.compose.runtime.MutableState<String?>) {
     val prefs = remember { ctx.getSharedPreferences("ui", Context.MODE_PRIVATE) }
     var setupDone by remember { mutableStateOf(prefs.getBoolean("setupDone", false)) }
     var resumeTick by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        resumeTick++
+        io.tandem.android.feature.ClipWatcher.start(ctx)  // in case its permissions were just granted
+    }
     val allGranted = remember(resumeTick, paired) { FEATURES.all { granted(ctx, it) } }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
