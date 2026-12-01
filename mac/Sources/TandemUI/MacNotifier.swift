@@ -70,8 +70,9 @@ public final class MacNotifier: NSObject, UNUserNotificationCenterDelegate {
         c.subtitle = "Incoming call"
         c.body = cs.name != nil ? Phone.pretty(cs.number) : "on \(store?.phoneName ?? "your phone")"
         c.categoryIdentifier = "call"
-        c.sound = UNNotificationSound.defaultCritical
-        c.interruptionLevel = .timeSensitive
+        // Critical sounds and time-sensitive delivery need Apple-granted entitlements an ad-hoc build lacks.
+        c.sound = .default
+        c.interruptionLevel = .active
         center.add(UNNotificationRequest(identifier: "tandem-call", content: c, trigger: nil))
     }
 
