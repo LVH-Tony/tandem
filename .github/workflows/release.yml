@@ -1,0 +1,81 @@
+name: Release
+
+# Push a tag like v1.0.1 to build and publish a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.TANDEM_KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "TANDEM_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Test and build signed APK
+        env:
+          TANDEM_KEYSTORE_PASSWORD: ${{ secrets.TANDEM_KEYSTORE_PASSWORD }}
+          TANDEM_KEY_ALIAS: ${{ secrets.TANDEM_KEY_ALIAS }}
+          TANDEM_KEY_PASSWORD: ${{ secrets.TANDEM_KEY_PASSWORD }}
+        run: |
+          echo "${GITHUB_REF_NAME#v}" > VERSION
+          cd android && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk "../dist/Tandem-${GITHUB_REF_NAME#v}.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: dist/*.apk }
+
+  mac:
+    needs: android
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: dist }
+      - name: Build Tandem.app (phone app bundled inside)
+        run: |
+          echo "${GITHUB_REF_NAME#v}" > VERSION
+          cp dist/Tandem-*.apk dist/Tandem.apk
+          (cd mac && swift run tandem-selftest)
+          SDKROOT="$(xcrun --show-sdk-path)" NO_INSTALL=1 ./scripts/build-mac.sh
+          ditto -c -k --keepParent dist/Tandem.app "dist/Tandem-${GITHUB_REF_NAME#v}-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*-mac.zip }
+
+  publish:
+    needs: [android, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          cd dist
+          sha256sum Tandem-* > SHA256SUMS.txt
+          cat > notes.md <<NOTES
+          ## Install
+
+          **Mac** (macOS 15+, Apple silicon): download \`Tandem-$V-mac.zip\`, unzip, move **Tandem.app** to Applications. It is not notarized, so the first time right-click it → **Open** (or run \`xattr -dr com.apple.quarantine /Applications/Tandem.app\`).
+
+          **Phone** (Android 13+): download \`Tandem-$V.apk\` on the phone, or scan **Get the Android app** on the Mac's pairing screen. After installing, open **Settings › Apps › Tandem › ⋮ › Allow restricted settings** so Android lets it read notifications and texts.
+
+          Then scan the Mac's QR code with Tandem on the phone and press **Pair**. Full guide: [README](https://github.com/${GITHUB_REPOSITORY}#install).
+
+          Checksums are in \`SHA256SUMS.txt\`.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" Tandem-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "Tandem $V" --notes-file notes.md

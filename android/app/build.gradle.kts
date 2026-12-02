@@ -1,3 +1,20 @@
+import java.util.Properties
+
+val tandemVersion = rootProject.file("../VERSION").takeIf { it.exists() }?.readText()?.trim() ?: "0.0.0"
+val tandemCode = tandemVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
+
+// Release signing: CI passes env vars; locally ~/.config/tandem/keystore.properties. Otherwise the debug key.
+val signing: Map<String, String> = run {
+    val env = System.getenv()
+    if (env["TANDEM_KEYSTORE"] != null) mapOf(
+        "storeFile" to env["TANDEM_KEYSTORE"]!!, "storePassword" to env["TANDEM_KEYSTORE_PASSWORD"].orEmpty(),
+        "keyAlias" to env["TANDEM_KEY_ALIAS"].orEmpty(), "keyPassword" to env["TANDEM_KEY_PASSWORD"].orEmpty(),
+    ) else {
+        val f = File(System.getProperty("user.home"), ".config/tandem/keystore.properties")
+        if (f.exists()) Properties().apply { f.inputStream().use { load(it) } }.let { p -> p.stringPropertyNames().associateWith { p.getProperty(it) } } else emptyMap()
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,13 +28,21 @@ android {
         applicationId = "io.tandem.android"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = tandemCode
+        versionName = tandemVersion
+    }
+    signingConfigs {
+        if (signing.isNotEmpty()) create("release") {
+            storeFile = file(signing.getValue("storeFile"))
+            storePassword = signing["storePassword"]
+            keyAlias = signing["keyAlias"]
+            keyPassword = signing["keyPassword"]
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

@@ -10,7 +10,12 @@ public struct Pairing: Codable, Sendable, Equatable {
     public var roomId: String { TandemCrypto.roomId(secret: secret) }
     public var authKey: Data { TandemCrypto.authKey(secret: secret) }
 
-    public static let defaultRelay = "https://tandem-relay.html-casino.workers.dev"
+    /// The shared public relay. Self-hosters set their own in Settings (stored as "relayURL").
+    public static let builtInRelay = "https://tandem-relay.html-casino.workers.dev"
+    public static var defaultRelay: String {
+        let custom = UserDefaults.standard.string(forKey: "relayURL")?.trimmingCharacters(in: .whitespaces) ?? ""
+        return custom.isEmpty ? builtInRelay : custom
+    }
     public static let port: UInt16 = 47390
 
     public static func new(macName: String, relayURL: String = Pairing.defaultRelay) -> Pairing {

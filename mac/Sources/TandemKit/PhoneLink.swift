@@ -81,7 +81,7 @@ public final class PhoneLink {
     /// Makes a fresh pairing (forgets the old phone) and returns the link for the QR code.
     @discardableResult
     public func newPairing(relayURL: String? = nil) -> Pairing {
-        let p = Pairing.new(macName: macName, relayURL: relayURL ?? pairing?.relayURL ?? Pairing.defaultRelay)
+        let p = Pairing.new(macName: macName, relayURL: relayURL ?? Pairing.defaultRelay)
         p.save(to: storeURL)
         pairing = p
         dropAll()

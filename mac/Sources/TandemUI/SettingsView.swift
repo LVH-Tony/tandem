@@ -3,10 +3,28 @@ import ServiceManagement
 import SwiftUI
 import TandemKit
 
+extension SettingsView {
+    func applyRelay() {
+        let v = relayDraft.trimmingCharacters(in: .whitespaces)
+        if !v.isEmpty {
+            guard let u = URL(string: v), ["https", "wss", "http", "ws"].contains(u.scheme ?? ""), u.host != nil else {
+                relayError = "Enter a full address like https://tandem-relay.example.workers.dev"
+                return
+            }
+        }
+        relayError = nil
+        UserDefaults.standard.set(v, forKey: "relayURL")
+        _ = store.newPairing()
+        NotificationCenter.default.post(name: .tandemShowPairing, object: nil)
+    }
+}
+
 public struct SettingsView: View {
     @Environment(PhoneStore.self) private var store
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var confirmUnpair = false
+    @State private var relayDraft = UserDefaults.standard.string(forKey: "relayURL") ?? ""
+    @State private var relayError: String?
 
     public init() {}
 
@@ -27,6 +45,16 @@ public struct SettingsView: View {
                     HStack {
                         Button("Show pairing code…") { NotificationCenter.default.post(name: .tandemShowPairing, object: nil) }
                         Button("Unpair…", role: .destructive) { confirmUnpair = true }.disabled(!store.paired)
+                    }
+                }
+                Section("Relay") {
+                    TextField("Relay", text: $relayDraft, prompt: Text(Pairing.builtInRelay))
+                    Text("Used when the phone and the Mac are not on the same Wi-Fi. Leave empty for the shared public relay, or deploy your own from relay/ in the source. Changing it makes a new pairing code.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let relayError { Text(relayError).font(.caption).foregroundStyle(Brand.rose) }
+                    HStack {
+                        Button("Use this relay and show a new code") { applyRelay() }
+                            .disabled(relayDraft.trimmingCharacters(in: .whitespaces) == (UserDefaults.standard.string(forKey: "relayURL") ?? ""))
                     }
                 }
                 Section("Mac") {
@@ -90,7 +118,7 @@ public struct SettingsView: View {
                 Section("Privacy") {
                     Text("Phone and Mac share a key made when you scan the code. On the same Wi-Fi they talk directly. Elsewhere they use a relay that never sees names or content, only a random room id and the timing and size of encrypted frames. Files over 200 MB need the same Wi-Fi.")
                         .font(.callout)
-                    LabeledContent("Relay", value: store.link.pairing?.relayURL ?? Pairing.defaultRelay)
+                    LabeledContent("Relay in use", value: store.link.pairing?.relayURL ?? Pairing.defaultRelay)
                 }
             }
             .formStyle(.grouped)
