@@ -78,14 +78,14 @@ public extension PreviewData {
         SmsMessage(id: "a2", kind: "sms", address: "+84 90 123 4567", body: "Yes! Running a bit late from the office though", date: ago(60), box: 2, read: true, parts: nil),
         SmsMessage(id: "a3", kind: "sms", address: "+84 90 123 4567", body: "How does 7 sound?", date: ago(59.5), box: 2, read: true, parts: nil),
         SmsMessage(id: "a4", kind: "sms", address: "+84 90 123 4567", body: "Totally fine. The place on Pasteur, the one with the garden?", date: ago(20), box: 1, read: true, parts: nil),
-        SmsMessage(id: "a5", kind: "sms", address: "+84 90 123 4567", body: "That one. I booked under Tony", date: ago(8), box: 2, read: true, parts: nil),
+        SmsMessage(id: "a5", kind: "sms", address: "+84 90 123 4567", body: "That one. I booked the table already", date: ago(8), box: 2, read: true, parts: nil),
         SmsMessage(id: "a6", kind: "sms", address: "+84 90 123 4567", body: "Perfect, see you at 7 then! I'll grab the table by the window", date: ago(3), box: 1, read: false, parts: nil),
     ]
     d.notifications = [
         PhoneNotification(key: "n1", pkg: "org.telegram.messenger", app: "Telegram", title: "Linh (Design)", text: "Pushed the new onboarding screens to Figma, can you take a look before standup?", time: ago(1), actions: [.init(id: "0", title: "Reply", input: true), .init(id: "1", title: "Mark as read", input: false)], silent: false, call: false),
-        PhoneNotification(key: "n2", pkg: "com.google.android.gm", app: "Gmail", title: "Vercel", text: "Deployment ready: gt-api-bench (production) · 41s", time: ago(14), actions: [.init(id: "0", title: "Archive", input: false), .init(id: "1", title: "Reply", input: true)], silent: false, call: false),
+        PhoneNotification(key: "n2", pkg: "com.google.android.gm", app: "Gmail", title: "Vercel", text: "Deployment ready: my-site (production) · 41s", time: ago(14), actions: [.init(id: "0", title: "Archive", input: false), .init(id: "1", title: "Reply", input: true)], silent: false, call: false),
         PhoneNotification(key: "n3", pkg: "com.grabtaxi.passenger", app: "Grab", title: "Your food is on the way", text: "Phở Thìn · arriving in 12 minutes", time: ago(33), actions: [], silent: false, call: false),
-        PhoneNotification(key: "n4", pkg: "org.telegram.messenger", app: "Telegram", title: "Bittensor Builders", text: "Alex: new subnet registration cost dropped again", time: ago(47), actions: [.init(id: "0", title: "Reply", input: true)], silent: false, call: false),
+        PhoneNotification(key: "n4", pkg: "org.telegram.messenger", app: "Telegram", title: "Weekend Hikers", text: "Alex: trail is open again, Saturday 6am?", time: ago(47), actions: [.init(id: "0", title: "Reply", input: true)], silent: false, call: false),
         PhoneNotification(key: "n5", pkg: "com.samsung.android.calendar", app: "Calendar", title: "Weekly sync", text: "in 15 minutes · Google Meet", time: ago(70), actions: [], silent: false, call: false),
     ]
     d.icons = [

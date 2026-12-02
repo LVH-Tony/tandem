@@ -35,14 +35,14 @@ MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let tmpStore = FileManager.default.temporaryDirectory.appendingPathComponent("tandem-snap-pairing.json")
-    var p = Pairing.new(macName: "Tony's MacBook Pro")
+    var p = Pairing.new(macName: "MacBook Pro")
     p.phoneName = "Galaxy Z Fold8"
     p.save(to: tmpStore)
-    let store = PhoneStore(link: PhoneLink(macName: "Tony's MacBook Pro", storeURL: tmpStore, port: 47399))
+    let store = PhoneStore(link: PhoneLink(macName: "MacBook Pro", storeURL: tmpStore, port: 47399))
     store.loadPreview(.sample(photos: photoDir))
     let unpairedURL = FileManager.default.temporaryDirectory.appendingPathComponent("tandem-snap-none.json")
     Pairing.clear(at: unpairedURL)
-    let fresh = PhoneStore(link: PhoneLink(macName: "Tony's MacBook Pro", storeURL: unpairedURL, port: 47398))
+    let fresh = PhoneStore(link: PhoneLink(macName: "MacBook Pro", storeURL: unpairedURL, port: 47398))
     let size = CGSize(width: 1160, height: 760)
     for dark in [false, true] {
         for pane in Pane.allCases {
